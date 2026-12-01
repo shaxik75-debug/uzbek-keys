@@ -137,22 +137,27 @@ final class WordMemory {
         dicts[lang] = d
         dirty.insert(lang)
         pending += 1
-        if pending >= 10 { save() }
+        if pending >= 40 { save() }
     }
 
     func suggest(_ lang: String, _ prefix: String, max n: Int) -> [String] {
         let p = prefix.lowercased()
         guard !p.isEmpty else { return [] }
         let d = dict(lang)
-        let found = d.filter { $0.key.count > p.count && $0.key.hasPrefix(p) }
-        let sorted = found.sorted { a, b in a.value != b.value ? a.value > b.value : a.key.count < b.key.count }
-        return sorted.prefix(n).map { $0.key }
+        var found: [(String, Int)] = []
+        for (k, v) in d where k.hasPrefix(p) && k != p { found.append((k, v)) }
+        found.sort { a, b in a.1 != b.1 ? a.1 > b.1 : a.0.count < b.0.count }
+        return found.prefix(n).map { $0.0 }
     }
 
     func save() {
-        for l in dirty { UserDefaults.standard.set(dicts[l], forKey: "words_" + l) }
+        let toWrite = dirty.map { ($0, dicts[$0] ?? [:]) }
         dirty.removeAll()
         pending = 0
+        guard !toWrite.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async {
+            for (l, d) in toWrite { UserDefaults.standard.set(d, forKey: "words_" + l) }
+        }
     }
 
     func clear() {
@@ -265,7 +270,7 @@ enum Emojis {
 final class KeyView: UIView {
     let id: String
     var index = 0
-    var cornerShape = 0 { didSet { setNeedsLayout() } }
+    var cornerShape = 0 { didSet { if cornerShape != oldValue { setNeedsLayout() } } }
     let label = UILabel()
     let subLabel = UILabel()
     let icon = UIImageView()
@@ -477,9 +482,9 @@ final class KeyboardViewController: UIInputViewController {
         return false
     }()
 
-    private var barHeight: CGFloat { isLandscape ? 32 : 40 }
+    private var barHeight: CGFloat { isLandscape ? 30 : 36 }
     private var keyboardHeight: CGFloat {
-        let keys: CGFloat = isLandscape ? 162 : [196, 216, 246][heightIdx]
+        let keys: CGFloat = isLandscape ? 160 : [190, 206, 236][heightIdx]
         return barHeight + keys
     }
 
@@ -575,6 +580,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        beforeCache = nil
         loadSettings()
         lastOriginal = nil
         lastReplacement = nil
@@ -612,9 +618,24 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        beforeCache = nil
         if refreshAppearance() { restyleKeys() } else { restyleDynamicKeys() }
         updateAutoShift()
-        updateSuggestions()
+        scheduleSuggestions()
+    }
+
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        beforeCache = nil
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // The system delays touches near the screen edges (q, p, the bottom row) while it waits for its own
+        // gestures. Apple's keyboard has no such delay, so switch it off for our window.
+        if let gr = view.window?.gestureRecognizers {
+            for g in gr { g.delaysTouchesBegan = false }
+        }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -690,16 +711,22 @@ final class KeyboardViewController: UIInputViewController {
         paintDone.isHidden = !painting
         for (i, b) in sugButtons.enumerated() {
             b.isHidden = painting
-            b.setTitle(suggestionForSlot(i), for: .normal)
+            let t = suggestionForSlot(i)
+            if b.title(for: .normal) != t {
+                UIView.performWithoutAnimation {
+                    b.setTitle(t, for: .normal)
+                    b.layoutIfNeeded()
+                }
+            }
         }
         for s in sugSeparators { s.isHidden = painting || !suggestOn }
     }
 
     @objc private func suggestionTapped(_ b: UIButton) {
         guard let word = suggestionForSlot(b.tag) else { return }
-        let w = trailingWord(textDocumentProxy.documentContextBeforeInput ?? "")
-        for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
-        textDocumentProxy.insertText(word + " ")
+        let w = trailingWord(self.before())
+        for _ in 0..<w.count { deleteBack() }
+        insert(word + " ")
         memory.learn(lang, word)
         lastOriginal = nil
         lastReplacement = nil
@@ -722,7 +749,7 @@ final class KeyboardViewController: UIInputViewController {
     private func updateSuggestions() {
         var out: [String] = []
         if suggestOn && mode == .letters && !hasSelection() {
-            let w = trailingWord(textDocumentProxy.documentContextBeforeInput ?? "")
+            let w = trailingWord(self.before())
             if let f = w.first {
                 let cap = f.isUppercase
                 out = memory.suggest(lang, w, max: 3).map { s in
@@ -870,7 +897,7 @@ final class KeyboardViewController: UIInputViewController {
         guard idx >= 0, idx < emojiItems.count else { return }
         clickFeedback()
         let e = emojiItems[idx]
-        textDocumentProxy.insertText(e)
+        insert(e)
         prefs.addRecent(e)
         lastOriginal = nil
         lastReplacement = nil
@@ -1514,6 +1541,7 @@ final class KeyboardViewController: UIInputViewController {
     private func clickFeedback() {
         guard fullAccess else { return }
         haptic.impactOccurred()
+        haptic.prepare()
         let v = volume
         guard v > 0 else { return }
         // The click sound is played off the main thread so it never delays the key.
@@ -1707,6 +1735,7 @@ final class KeyboardViewController: UIInputViewController {
         let n = Int((x - cursorX) / step)
         if n != 0 {
             textDocumentProxy.adjustTextPosition(byCharacterOffset: n)
+            beforeCache = nil
             cursorX += CGFloat(n) * step
         }
     }
@@ -1785,7 +1814,19 @@ final class KeyboardViewController: UIInputViewController {
     private func afterEdit() {
         updateAutoShift()
         restyleDynamicKeys()
-        updateSuggestions()
+        scheduleSuggestions()
+    }
+
+    private var suggestionsScheduled = false
+
+    /// Works out suggestions right after the key is shown, so typing never waits for them.
+    private func scheduleSuggestions() {
+        if suggestionsScheduled { return }
+        suggestionsScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.suggestionsScheduled = false
+            self?.updateSuggestions()
+        }
     }
 
     private func shiftTapped() {
@@ -1821,11 +1862,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func spaceTapped() {
         let now = Date()
-        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        let before = self.before()
         if now.timeIntervalSince(lastSpaceTap) < 0.45, before.hasSuffix(" "),
            let prev = before.dropLast().last, prev.isLetter || prev.isNumber {
-            textDocumentProxy.deleteBackward()
-            textDocumentProxy.insertText(". ")
+            deleteBack()
+            insert(". ")
             lastSpaceTap = .distantPast
             lastOriginal = nil
             lastReplacement = nil
@@ -1874,7 +1915,7 @@ final class KeyboardViewController: UIInputViewController {
         let kind = proxy.autocapitalizationType ?? .sentences
         var caps = false
         if kind != UITextAutocapitalizationType.none {
-            let before = proxy.documentContextBeforeInput ?? ""
+            let before = self.before()
             if kind == .allCharacters {
                 caps = true
             } else if kind == .words {
@@ -1889,6 +1930,38 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     // MARK: Text
+
+    /// Text before the cursor. Asking the app is a round trip to another process, so it is read once
+    /// and then kept up to date by our own edits; anything else (cursor moves, app changes) reads it again.
+    private var beforeCache: String?
+
+    private func before() -> String {
+        if let b = beforeCache { return b }
+        let b = textDocumentProxy.documentContextBeforeInput ?? ""
+        beforeCache = b
+        return b
+    }
+
+    private func insert(_ s: String) {
+        textDocumentProxy.insertText(s)
+        if s.contains("
+") {
+            beforeCache = nil
+        } else if let b = beforeCache {
+            beforeCache = b + s
+        }
+    }
+
+    private func deleteBack() {
+        textDocumentProxy.deleteBackward()
+        guard var b = beforeCache else { return }
+        if b.count <= 16 {
+            beforeCache = nil
+        } else {
+            b.removeLast()
+            beforeCache = b
+        }
+    }
 
     private func isApostrophe(_ c: Character) -> Bool {
         return c == "'" || c == "‘" || c == "’" || c == "ʻ" || c == "ʼ"
@@ -1965,8 +2038,8 @@ final class KeyboardViewController: UIInputViewController {
     /// Expands a shortcut before the cursor. end = what was typed after the word (may be empty).
     private func tryPhrase(before: String, end: String) -> Bool {
         guard let (typed, phrase) = phraseFor(before) else { return false }
-        for _ in 0..<typed.count { textDocumentProxy.deleteBackward() }
-        textDocumentProxy.insertText(phrase + end)
+        for _ in 0..<typed.count { deleteBack() }
+        insert(phrase + end)
         lastOriginal = typed + end
         lastReplacement = phrase + end
         return true
@@ -1977,18 +2050,18 @@ final class KeyboardViewController: UIInputViewController {
         lastOriginal = nil
         lastReplacement = nil
         if s.count == 1, let c = s.first, !hasSelection() {
-            let before = proxy.documentContextBeforeInput ?? ""
+            let before = self.before()
             if replacementsOn, let p = before.last {
                 if lang == "YA", let rep = replacement(after: p, typed: c) {
-                    proxy.deleteBackward()
-                    proxy.insertText(rep)
+                    deleteBack()
+                    insert(rep)
                     lastOriginal = String(p) + s
                     lastReplacement = rep
                     return
                 }
                 if lang == "OZ", isApostrophe(c), p.isLetter {
                     let a = "oOgG".contains(p) ? "ʻ" : "ʼ"
-                    proxy.insertText(a)
+                    insert(a)
                     lastOriginal = s
                     lastReplacement = a
                     return
@@ -1999,17 +2072,17 @@ final class KeyboardViewController: UIInputViewController {
                 learnBefore(before)
             }
         }
-        proxy.insertText(s)
+        insert(s)
     }
 
     private func returnKey() {
         lastOriginal = nil
         lastReplacement = nil
         if !hasSelection() {
-            let b = textDocumentProxy.documentContextBeforeInput ?? ""
+            let b = self.before()
             if !tryPhrase(before: b, end: "") { learnBefore(b) }
         }
-        textDocumentProxy.insertText("\n")
+        insert("\n")
     }
 
     @discardableResult
@@ -2017,9 +2090,9 @@ final class KeyboardViewController: UIInputViewController {
         guard let rep = lastReplacement, let orig = lastOriginal else { return false }
         lastOriginal = nil
         lastReplacement = nil
-        guard (textDocumentProxy.documentContextBeforeInput ?? "").hasSuffix(rep) else { return false }
-        for _ in 0..<rep.count { textDocumentProxy.deleteBackward() }
-        textDocumentProxy.insertText(orig)
+        guard (self.before()).hasSuffix(rep) else { return false }
+        for _ in 0..<rep.count { deleteBack() }
+        insert(orig)
         return true
     }
 
@@ -2027,6 +2100,6 @@ final class KeyboardViewController: UIInputViewController {
         if undoReplacement() { return }
         lastOriginal = nil
         lastReplacement = nil
-        textDocumentProxy.deleteBackward()
+        deleteBack()
     }
 }
