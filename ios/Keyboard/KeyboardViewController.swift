@@ -1944,8 +1944,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insert(_ s: String) {
         textDocumentProxy.insertText(s)
-        if s.contains("
-") {
+        if s.contains("\n") {
             beforeCache = nil
         } else if let b = beforeCache {
             beforeCache = b + s
