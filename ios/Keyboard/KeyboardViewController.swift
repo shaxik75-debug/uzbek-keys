@@ -1078,9 +1078,13 @@ final class KeyboardViewController: UIInputViewController {
         l.text = title
         l.font = .systemFont(ofSize: 15)
         l.numberOfLines = 0
+        // A long title wraps onto the next line instead of pushing the switch off the screen.
+        l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        l.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let s = UISwitch()
         s.isOn = on
         s.setContentHuggingPriority(.required, for: .horizontal)
+        s.setContentCompressionResistancePriority(.required, for: .horizontal)
         s.addAction(UIAction { [weak s] _ in
             if let s = s { action(s) }
         }, for: .valueChanged)
