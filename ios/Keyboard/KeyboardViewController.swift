@@ -516,7 +516,8 @@ final class KeyboardViewController: UIInputViewController {
         let normal = barHeight + keys
         if !settingsView.isHidden {
             // Settings open on the whole screen (everything below the status bar).
-            return max(normal, UIScreen.main.bounds.height - (isLandscape ? 40 : 100))
+            // Leave room for the status bar / Dynamic Island on top and the globe-mic row below.
+            return max(normal, UIScreen.main.bounds.height - (isLandscape ? 60 : 165))
         }
         return normal
     }
@@ -528,7 +529,7 @@ final class KeyboardViewController: UIInputViewController {
         phrasesOn = prefs.phrases
         suggestOn = prefs.suggest
         shapeIdx = prefs.shape
-        heightIdx = prefs.height
+        heightIdx = 2                   // always the tall keyboard
         weightIdx = prefs.weight
         themeMode = prefs.theme
         volume = prefs.volume
@@ -537,7 +538,7 @@ final class KeyboardViewController: UIInputViewController {
         oneSpecial = prefs.oneSpecial
         custom = prefs.custom
         hapticOn = prefs.haptic
-        fontStyle = prefs.fontStyle
+        fontStyle = 0                   // normal letters
     }
 
     /// Returns true when the colours changed (the keys then need restyling).
@@ -1037,9 +1038,9 @@ final class KeyboardViewController: UIInputViewController {
     private func layoutSettings() {
         let W = settingsView.bounds.width
         let H = settingsView.bounds.height
-        settingsTitle.frame = CGRect(x: 14, y: 4, width: W - 170, height: 36)
-        settingsDone.frame = CGRect(x: W - 154, y: 4, width: 146, height: 36)
-        settingsScroll.frame = CGRect(x: 0, y: 42, width: W, height: max(0, H - 42))
+        settingsTitle.frame = CGRect(x: 14, y: 8, width: W - 170, height: 36)
+        settingsDone.frame = CGRect(x: W - 154, y: 8, width: 146, height: 36)
+        settingsScroll.frame = CGRect(x: 0, y: 48, width: W, height: max(0, H - 48))
     }
 
     private func sectionLabel(_ t: String) -> UILabel {
@@ -1229,14 +1230,8 @@ final class KeyboardViewController: UIInputViewController {
         settingsStack.addArrangedSubview(segRow("Şakli / Форма", ["Apple", "Скруглённые", "Круглые"], p.shape) { [weak self] i in
             self?.prefs.shape = i
         })
-        settingsStack.addArrangedSubview(segRow("Balandligi / Высота", ["Низкая", "Средняя", "Высокая"], p.height) { [weak self] i in
-            self?.prefs.height = i
-        })
         settingsStack.addArrangedSubview(segRow("Qalinligi / Жирность", ["Тонкий", "Обычный", "Средний", "Жирный"], p.weight) { [weak self] i in
             self?.prefs.weight = i
-        })
-        settingsStack.addArrangedSubview(segRow("Harflar uslubi / Стиль букв", ["Обычный", "Жирный", "Курсив", "Жирн.+курсив"], p.fontStyle) { [weak self] i in
-            self?.prefs.fontStyle = i
         })
         settingsStack.addArrangedSubview(segRow("Mavzu / Тема", ["Как в телефоне", "Светлая", "Тёмная"], p.theme) { [weak self] i in
             self?.prefs.theme = i
