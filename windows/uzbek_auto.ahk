@@ -200,166 +200,41 @@ TrayExit:
     ExitApp
 return
 
-; ---- Settings window ----
-; Opens like the settings on the phones: the window fades in, a coloured glow runs around its frame
-; with little sparkles, and the rows appear one after another in a blue wave.
+; ---- Settings window (opens from the tray: "Настройки…" or a double click on the icon) ----
 TraySettings:
-    DetectHiddenWindows, On
-    SetTimer, SAnim, Off
     Gui, S:Destroy
     SettingsOpen := false
-    SW := 396, SH := 480, SegW := 66, SegH := 80, SegN := 0
-    SPal := StrSplit("0A84FF,2F78F5,5E5CE6,8A5BEC,BF5AF2,DF4BA8,FF375F,FF6B35,FF9F0A,B5B85A,64D2FF,37ABFF", ",")
+    SW := 396, SH := 480
     Gui, S:New, -MaximizeBox -MinimizeBox +HwndSHwnd, Uzbek Keys — Настройки
     Gui, S:Color, FFFFFF
     Gui, S:Margin, 0, 0
-    ; Frame: 24 short pieces around the window (top, right, bottom, left, clockwise).
-    Loop, 6 {
-        SegN++
-        x := (A_Index - 1) * SegW
-        Gui, S:Add, Progress, x%x% y0 w%SegW% h4 -E0x20000 c0A84FF Background0A84FF vSeg%SegN%, 100
-    }
-    Loop, 6 {
-        SegN++
-        x := SW - 4
-        y := (A_Index - 1) * SegH
-        Gui, S:Add, Progress, x%x% y%y% w4 h%SegH% -E0x20000 c0A84FF Background0A84FF vSeg%SegN%, 100
-    }
-    Loop, 6 {
-        SegN++
-        x := SW - A_Index * SegW
-        y := SH - 4
-        Gui, S:Add, Progress, x%x% y%y% w%SegW% h4 -E0x20000 c0A84FF Background0A84FF vSeg%SegN%, 100
-    }
-    Loop, 6 {
-        SegN++
-        y := SH - A_Index * SegH
-        Gui, S:Add, Progress, x0 y%y% w4 h%SegH% -E0x20000 c0A84FF Background0A84FF vSeg%SegN%, 100
-    }
-    ; Sparkles near the frame (shown and hidden at random while the glow runs).
-    SparkN := 10
-    Gui, S:Font, s12, Segoe UI Symbol
-    Loop, %SparkN% {
-        side := Mod(A_Index, 4)
-        if (side = 0) {
-            Random, sx, 14, 360
-            sy := 7
-        } else if (side = 1) {
-            Random, sx, 14, 360
-            sy := SH - 26
-        } else if (side = 2) {
-            Random, sy, 30, 440
-            sx := 7
-        } else {
-            Random, sy, 30, 440
-            sx := SW - 25
-        }
-        Gui, S:Add, Text, x%sx% y%sy% w18 h22 Center Hidden c0A84FF vSpark%A_Index%, ✦
-    }
-    ; Rows (hidden until the animation shows them).
     Gui, S:Font, s18 w700 c111111, Segoe UI
-    Gui, S:Add, Text, x28 y30 w340 h32 Hidden vRow1, Uzbek Keys
+    Gui, S:Add, Text, x28 y30 w340 h32 vRow1, Uzbek Keys
     Gui, S:Font, s9 w400 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y64 w340 h18 Hidden vRow2, by işax  ·  версия %AppVersion%
+    Gui, S:Add, Text, x28 y64 w340 h18 vRow2, by işax  ·  версия %AppVersion%
     Gui, S:Font, s8 w600 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y104 w340 h16 Hidden vRow3, ОСНОВНОЕ
+    Gui, S:Add, Text, x28 y104 w340 h16 vRow3, ОСНОВНОЕ
     Gui, S:Font, s11 w400 c111111, Segoe UI
-    Gui, S:Add, Checkbox, x28 y128 w18 h22 Hidden vCb4 gSOpt4
-    Gui, S:Add, Text, x54 y129 w314 h22 Hidden vRow4 gSText4, Автозамена букв (ö ğ ş ç)
-    Gui, S:Add, Checkbox, x28 y160 w18 h22 Hidden vCb5 gSOpt5
-    Gui, S:Add, Text, x54 y161 w314 h22 Hidden vRow5 gSText5, Запускать вместе с Windows
-    Gui, S:Add, Checkbox, x28 y192 w18 h22 Hidden vCb6 gSOpt6
-    Gui, S:Add, Text, x54 y193 w314 h22 Hidden vRow6 gSText6, Быстрые фразы: aa, vv, rr
+    Gui, S:Add, Checkbox, x28 y128 w18 h22 vCb4 gSOpt4
+    Gui, S:Add, Text, x54 y129 w314 h22 vRow4 gSText4, Автозамена букв (ö ğ ş ç)
+    Gui, S:Add, Checkbox, x28 y160 w18 h22 vCb5 gSOpt5
+    Gui, S:Add, Text, x54 y161 w314 h22 vRow5 gSText5, Запускать вместе с Windows
+    Gui, S:Add, Checkbox, x28 y192 w18 h22 vCb6 gSOpt6
+    Gui, S:Add, Text, x54 y193 w314 h22 vRow6 gSText6, Быстрые фразы: aa, vv, rr
     Gui, S:Font, s8 w600 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y238 w340 h16 Hidden vRow7, ПОМОЩЬ
+    Gui, S:Add, Text, x28 y238 w340 h16 vRow7, ПОМОЩЬ
     Gui, S:Font, s10 w400 c111111, Segoe UI
-    Gui, S:Add, Button, x28 y262 w340 h34 Hidden vRow8 gTrayHelp, Инструкция
-    Gui, S:Add, Button, x28 y302 w340 h34 Hidden vRow9 gTrayWhatsNew, Что нового
-    Gui, S:Add, Button, x28 y342 w340 h34 Hidden vRow10 gTrayCheck, Проверить обновления
+    Gui, S:Add, Button, x28 y262 w340 h34 vRow8 gTrayHelp, Инструкция
+    Gui, S:Add, Button, x28 y302 w340 h34 vRow9 gTrayWhatsNew, Что нового
+    Gui, S:Add, Button, x28 y342 w340 h34 vRow10 gTrayCheck, Проверить обновления
     Gui, S:Font, s9 w400 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y390 w340 h36 Hidden vRow11, Scroll Lock или Ctrl+Alt+U — быстро выключить или включить автозамену.
-    Gui, S:Add, Text, x28 y436 w340 h18 Center Hidden vRow12, by işax
-    RowCount := 12
-    RowCol1 := "111111", RowCol2 := "8E8E93", RowCol3 := "8E8E93", RowCol4 := "111111"
-    RowCol5 := "111111", RowCol6 := "111111", RowCol7 := "8E8E93", RowCol8 := ""
-    RowCol9 := "", RowCol10 := "", RowCol11 := "8E8E93", RowCol12 := "8E8E93"
+    Gui, S:Add, Text, x28 y390 w340 h36 vRow11, Scroll Lock или Ctrl+Alt+U — быстро выключить или включить автозамену.
+    Gui, S:Add, Text, x28 y436 w340 h18 Center vRow12, by işax
     GuiControl, S:, Cb4, % A_IsSuspended ? 0 : 1
     GuiControl, S:, Cb5, % FileExist(StartupLink) ? 1 : 0
     GuiControl, S:, Cb6, %PhrasesOn%
-    AnimT := 0
     SettingsOpen := true
-    WinSet, Transparent, 0, ahk_id %SHwnd%
     Gui, S:Show, w%SW% h%SH% Center
-    SetTimer, SAnim, 30
-return
-
-SAnim:
-    DetectHiddenWindows, On
-    if (!SettingsOpen) {
-        SetTimer, SAnim, Off
-        return
-    }
-    AnimT++
-    ; Fade in.
-    if (AnimT <= 8) {
-        a := AnimT * 32
-        if (AnimT = 8)
-            WinSet, Transparent, Off, ahk_id %SHwnd%
-        else
-            WinSet, Transparent, %a%, ahk_id %SHwnd%
-    }
-    ; Rows appear one by one; text rows light up blue and then return to their colour.
-    Loop, %RowCount% {
-        t0 := 3 + A_Index * 2
-        ri := A_Index
-        if (AnimT = t0) {
-            if (RowCol%ri% != "") {
-                rc := "0A84FF"
-                Gosub, SRowColor
-            }
-            GuiControl, S:Show, Row%ri%
-            if (ri >= 4 && ri <= 6)
-                GuiControl, S:Show, Cb%ri%
-        } else if (AnimT = t0 + 9 && RowCol%ri% != "") {
-            rc := RowCol%ri%
-            Gosub, SRowColor
-        }
-    }
-    ; The glow runs around the frame, then settles to a thin grey line.
-    if (AnimT <= 100 && Mod(AnimT, 2) = 0) {
-        Loop, %SegN% {
-            if (AnimT = 100)
-                col := "D1D1D6"
-            else
-                col := SPal[Mod(A_Index + 1200 - AnimT // 2, 12) + 1]
-            GuiControl, S:+c%col% +Background%col%, Seg%A_Index%
-            GuiControl, S:MoveDraw, Seg%A_Index%
-        }
-    }
-    ; Sparkles.
-    if (AnimT < 96 && Mod(AnimT, 3) = 0) {
-        Random, sj, 1, %SparkN%
-        Random, sk, 1, 12
-        col := SPal[sk]
-        GuiControlGet, vis, S:Visible, Spark%sj%
-        if (vis) {
-            GuiControl, S:Hide, Spark%sj%
-        } else {
-            GuiControl, S:+c%col%, Spark%sj%
-            GuiControl, S:Show, Spark%sj%
-        }
-    }
-    if (AnimT = 100) {
-        Loop, %SparkN%
-            GuiControl, S:Hide, Spark%A_Index%
-    }
-    if (AnimT > 100)
-        SetTimer, SAnim, Off
-return
-
-SRowColor:
-    GuiControl, S:+c%rc%, Row%ri%
-    GuiControl, S:MoveDraw, Row%ri%
 return
 
 SText4:
@@ -388,7 +263,6 @@ return
 SGuiClose:
 SGuiEscape:
     SettingsOpen := false
-    SetTimer, SAnim, Off
     Gui, S:Destroy
 return
 
