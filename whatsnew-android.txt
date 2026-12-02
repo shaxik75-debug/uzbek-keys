@@ -1,8 +1,6 @@
-- Yangi klaviaturalar: 🇺🇿 Oʻzbekcha (oʻ gʻ), 🇺🇿 Ўзбекча, 🇷🇺 Русский, 🇺🇸 English. Ilovada yoqiş / öçiriş mumkin.
-  Новые клавиатуры: Oʻzbekcha, Ўзбекча (кириллица), Русский, English. Включаются и отключаются в приложении.
-- 😊 Smayliklar / Смайлики.
-- Söz takliflari: klaviatura köp yozgan sözlaringizni eslab qoladi.
-  Подсказки слов: клавиатура запоминает ваши частые слова.
-- Aa, AA ham işlaydi (aa, vv, rr) / Сокращения работают и с заглавной: Aa, AA.
-- Sozlamalar: tugmalar rangi (bir rang, kamalak, har biri özgaça), şakli (dumaloq), balandligi, qalinligi, ovoz balandligi, mavzu.
-  Настройки: цвет клавиш (один цвет, радуга, каждая своя), форма (круглые), высота, жирность, громкость, тема.
+- Ruscha klaviatura Apple kabi: belgilarda ₽, probelda «Пробел», е → ё va ь → ъ bosib turilganda.
+  Русская клавиатура как у Apple: ₽ в знаках, «Пробел» на пробеле, ё и ъ долгим нажатием на е и ь.
+- Yangi sozlama: tugmalar şaffofligi.
+  Новая настройка: прозрачность клавиш.
+- Ilova tili: tepada Özb / Рус / Eng tugmalari.
+  Язык приложения: кнопки Özb / Рус / Eng вверху.
