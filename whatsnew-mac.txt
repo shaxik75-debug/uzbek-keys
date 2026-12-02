@@ -1,4 +1,2 @@
-- Uzbek Keys endi Mac uçun ham: o' → ö, g' → ğ, sh → ş, ch → ç, aa / vv / rr → iboralar.
-  Uzbek Keys теперь и для Mac: o' → ö, g' → ğ, sh → ş, ch → ç, aa / vv / rr → фразы.
-- Menyu satridagi öğ belgisi: yoqiş / öçiriş, iboralar, kompyuter yoqilganda işga tuşiş, yangilanişlar.
-  Значок öğ в строке меню: включить / выключить, фразы, запуск при входе, обновления.
+- Ilova belgisida kiçik «by işax» yozuvi.
+  На значке приложения маленькая надпись «by işax».
