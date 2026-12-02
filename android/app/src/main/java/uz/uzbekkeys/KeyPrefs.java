@@ -161,6 +161,16 @@ public final class KeyPrefs {
         return p.getInt("brush", 0xFFFF6B6B);
     }
 
+    /** Language of the settings screen: 0 Uzbek, 1 Russian, 2 English. */
+    public int ui() {
+        return clamp(p.getInt("ui", 1), 0, 2);
+    }
+
+    /** Key transparency, 0..90 %. */
+    public int transparency() {
+        return clamp(p.getInt("transp", 0), 0, 90);
+    }
+
     public void putInt(String key, int v) {
         p.edit().putInt(key, v).apply();
     }
