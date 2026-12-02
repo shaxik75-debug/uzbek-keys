@@ -693,6 +693,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         beforeCache = nil
         chooseStore()
+        resetLagInfo()
         loadSettings()
         lastOriginal = nil
         lastReplacement = nil
@@ -761,12 +762,18 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        saveLagInfo()
+        hostSyncTimer?.invalidate()
+        hostSyncTimer = nil
         memory.save()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        heightConstraint?.constant = keyboardHeight
+        // Only when the height really changes: setting it on every layout pass makes iOS resize the
+        // keyboard again and again (between our process and the app), which shows up as freezes.
+        let h = keyboardHeight
+        if let c = heightConstraint, abs(c.constant - h) > 0.5 { c.constant = h }
     }
 
     override func viewDidLayoutSubviews() {
@@ -776,7 +783,6 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        beforeCache = nil
         let ft = textDocumentProxy.keyboardType ?? .default
         if ft != lastFieldType {
             // Moved to another field: number fields get the digits, text fields the letters.
@@ -788,14 +794,43 @@ final class KeyboardViewController: UIInputViewController {
                 updateAutoShift()
             }
         }
-        if refreshAppearance() { restyleKeys() } else { restyleDynamicKeys() }
-        updateAutoShift()
-        scheduleSuggestions()
+        if isOwnEcho {
+            // The app is only reporting the letters we have just typed: our copy of the text is already
+            // right, so nothing is redone between two keys. Everything is checked again when typing pauses.
+            scheduleHostSync()
+            return
+        }
+        syncWithHost()
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
+        if isOwnEcho {
+            scheduleHostSync()
+        } else {
+            beforeCache = nil
+        }
+    }
+
+    /// When we last changed the text ourselves.
+    private var lastOwnEdit: CFTimeInterval = 0
+    private var isOwnEcho: Bool { CACurrentMediaTime() - lastOwnEdit < 0.4 }
+    private var hostSyncTimer: Timer?
+
+    private func scheduleHostSync() {
+        hostSyncTimer?.invalidate()
+        hostSyncTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            self?.hostSyncTimer = nil
+            self?.syncWithHost()
+        }
+    }
+
+    /// Reads the text again from the app and brings shift, the space bar and the suggestions up to date.
+    private func syncWithHost() {
         beforeCache = nil
+        if refreshAppearance() { restyleKeys() } else { restyleDynamicKeys() }
+        updateAutoShift()
+        scheduleSuggestions()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -2216,13 +2251,19 @@ final class KeyboardViewController: UIInputViewController {
         if popupKey === k { hidePopup() }
     }
 
+    private var lastHaptic: CFTimeInterval = 0
+
     private func clickFeedback() {
         guard fullAccess else { return }
         if hapticOn {
-            // Vibrate a moment later, after the key has been drawn, so it never holds the key back.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.004) { [weak self] in
-                self?.haptic.impactOccurred()
-                self?.haptic.prepare()
+            // Vibrate right after the key has been drawn, so it never holds the key back.
+            // prepare() (another call to the vibration motor) only after a pause, not after every key.
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                let now = CACurrentMediaTime()
+                self.haptic.impactOccurred()
+                if now - self.lastHaptic > 1.5 { self.haptic.prepare() }
+                self.lastHaptic = now
             }
         }
         let v = volume
@@ -2253,7 +2294,51 @@ final class KeyboardViewController: UIInputViewController {
         holdTouch = nil
     }
 
+    // MARK: Speed check (shown in the app's settings, to find any freeze that is left)
+
+    private var lagTaps = 0
+    private var lagSum = 0.0
+    private var lagSlow = 0
+    private var lagMax = 0.0
+    private var lagMaxKey = ""
+    private var lagWork = 0.0
+
+    /// wait = from the finger touching the glass until the keyboard gets the touch;
+    /// work = how long the keyboard itself spends on the key.
+    private func noteDelay(_ t: UITouch, key: String, started: CFTimeInterval) {
+        let wait = max(0, (started - t.timestamp) * 1000)
+        let work = (CACurrentMediaTime() - started) * 1000
+        lagTaps += 1
+        lagSum += wait
+        if wait > 60 { lagSlow += 1 }
+        if wait > lagMax {
+            lagMax = wait
+            lagMaxKey = key
+        }
+        lagWork = max(lagWork, work)
+        if lagTaps % 50 == 0 { saveLagInfo() }
+    }
+
+    private func resetLagInfo() {
+        lagTaps = 0
+        lagSum = 0
+        lagSlow = 0
+        lagMax = 0
+        lagMaxKey = ""
+        lagWork = 0
+    }
+
+    private func saveLagInfo() {
+        guard lagTaps > 0 else { return }
+        let key = lagMaxKey.count == 1 ? lagMaxKey : lagMaxKey.lowercased()
+        let info = [String(lagTaps), String(Int(lagSum / Double(lagTaps))), String(lagSlow), String(Int(lagMax)),
+                    key, String(Int(lagWork.rounded(.up)))].joined(separator: "|")
+        let d = KeyPrefs.store
+        DispatchQueue.global(qos: .utility).async { d.set(info, forKey: "lagInfo") }
+    }
+
     private func touchBegan(_ t: UITouch, _ e: UIEvent?) {
+        let started = CACurrentMediaTime()
         if painting {
             if let k = key(at: t.location(in: keysView)) {
                 var c = prefs.custom
@@ -2284,7 +2369,10 @@ final class KeyboardViewController: UIInputViewController {
         cancelHold()
         guard let k = key(at: t.location(in: keysView)) else { return }
         touchKeys[t] = k
-        defer { clickFeedback() }      // show the key first, then sound/vibration
+        defer {
+            clickFeedback()            // show the key first, then sound/vibration
+            noteDelay(t, key: k.id, started: started)
+        }
         switch k.id {
         case "DEL":
             k.isPressed = true
@@ -2433,6 +2521,7 @@ final class KeyboardViewController: UIInputViewController {
         let step: CGFloat = 9
         let n = Int((x - cursorX) / step)
         if n != 0 {
+            lastOwnEdit = CACurrentMediaTime()
             textDocumentProxy.adjustTextPosition(byCharacterOffset: n)
             beforeCache = nil
             cursorX += CGFloat(n) * step
@@ -2655,6 +2744,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insert(_ s: String) {
+        lastOwnEdit = CACurrentMediaTime()
         textDocumentProxy.insertText(s)
         if s.contains("\n") {
             beforeCache = nil
@@ -2664,6 +2754,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func deleteBack() {
+        lastOwnEdit = CACurrentMediaTime()
         textDocumentProxy.deleteBackward()
         guard var b = beforeCache else { return }
         if b.count <= 16 {
