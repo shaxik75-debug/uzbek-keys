@@ -1,6 +1,10 @@
-- Tugmalar barmoq tegishi bilan yoziladi — kechikiş yöq, xuddi Apple klaviaturasidek tez.
-  Буквы печатаются в момент касания — без задержки, как на клавиатуре Apple.
-- Shift va takliflar endi yozişni sekinlaştirmaydi (takliflar fonda qidiriladi).
-  Shift и подсказки больше не тормозят набор (подсказки ищутся в фоне).
-- L harfi yonidagi ' tugmasi olib taşlandi (o' va g' uçun: o yoki g ni bosib turing, yoki 123 dagi ').
-  Убрана клавиша ' рядом с L (для o' и g': удерживайте o или g, или ' на панели 123).
+- Tez yozganda harflar tuşib qolmaydi: tizim imo-işoralari endi bosişlarni uşlab qolmaydi.
+  При быстром наборе буквы больше не пропадают: системные жесты не задерживают нажатия.
+- Bir barmoq harfda turib qolsa ham, ikkinçi barmoq bilan yozish davom etadi.
+  Если один палец задержался на букве, второй продолжает печатать без пропусков.
+- Yuqori qator tugmalariga biroz tepadan bosilsa ham harf yoziladi (takliflar paneliga tuşmaydi).
+  Нажатие чуть выше верхнего ряда теперь печатает букву, а не попадает в панель подсказок.
+- Uzoq bosiş (ö ğ ş ç, kursor) 0,5 soniya — tasodifan ishga tuşmaydi.
+  Долгое нажатие (ö ğ ş ç, курсор) — 0,5 секунды, реже срабатывает случайно.
+- Harflar barmoq tegişi bilan yoziladi, L yonidagi ' tugmasi olib taşlandi.
+  Буквы печатаются в момент касания, клавиша ' рядом с L убрана.
