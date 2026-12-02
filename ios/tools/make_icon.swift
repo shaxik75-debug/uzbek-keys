@@ -1,4 +1,4 @@
-// Draws the 1024x1024 app icon (green, four keys: ö ğ ş ç), opaque PNG without alpha.
+// Draws the 1024x1024 app icon (green, four keys: ö ğ ş ç, small "by işax" at the bottom), opaque PNG without alpha.
 // Usage (macOS): swift ios/tools/make_icon.swift <output.png>
 import AppKit
 import CoreText
@@ -26,20 +26,21 @@ if let gradient = NSGradient(starting: top, ending: bottom) {
 }
 
 let letters = ["ö", "ğ", "ş", "ç"]
-let keyW: CGFloat = 330
-let gap: CGFloat = 60
+let keyW: CGFloat = 312
+let gap: CGFloat = 56
 let origin = (CGFloat(size) - (2 * keyW + gap)) / 2
-let font = NSFont.systemFont(ofSize: 230, weight: .semibold)
+let lift: CGFloat = 44                    // keys sit a little higher to leave room for the signature
+let font = NSFont.systemFont(ofSize: 218, weight: .semibold)
 let ink = NSColor(calibratedRed: 0.10, green: 0.36, blue: 0.18, alpha: 1)
 
 for (i, ch) in letters.enumerated() {
     let col = CGFloat(i % 2)
     let row = CGFloat(1 - i / 2)          // first two letters on the top row
-    let r = NSRect(x: origin + col * (keyW + gap), y: origin + row * (keyW + gap), width: keyW, height: keyW)
+    let r = NSRect(x: origin + col * (keyW + gap), y: origin + lift + row * (keyW + gap), width: keyW, height: keyW)
     NSColor(calibratedRed: 0.08, green: 0.31, blue: 0.16, alpha: 1).setFill()
-    NSBezierPath(roundedRect: r.offsetBy(dx: 0, dy: -14), xRadius: 64, yRadius: 64).fill()
+    NSBezierPath(roundedRect: r.offsetBy(dx: 0, dy: -13), xRadius: 60, yRadius: 60).fill()
     NSColor.white.setFill()
-    NSBezierPath(roundedRect: r, xRadius: 64, yRadius: 64).fill()
+    NSBezierPath(roundedRect: r, xRadius: 60, yRadius: 60).fill()
 
     let attrs: [NSAttributedString.Key: Any] = [
         .font: font,
@@ -51,6 +52,18 @@ for (i, ch) in letters.enumerated() {
     ctx.textPosition = CGPoint(x: r.midX - glyphs.midX, y: r.midY - glyphs.midY)
     CTLineDraw(line, ctx)
 }
+
+// Small signature at the bottom.
+let tagColor = NSColor(calibratedWhite: 1, alpha: 0.86)
+let tagAttrs: [NSAttributedString.Key: Any] = [
+    .font: NSFont.systemFont(ofSize: 62, weight: .semibold),
+    .foregroundColor: tagColor,
+    NSAttributedString.Key(kCTForegroundColorAttributeName as String): tagColor.cgColor
+]
+let tag = CTLineCreateWithAttributedString(NSAttributedString(string: "by işax", attributes: tagAttrs))
+let tagBounds = CTLineGetBoundsWithOptions(tag, .useOpticalBounds)
+ctx.textPosition = CGPoint(x: CGFloat(size) / 2 - tagBounds.midX, y: 86 - tagBounds.midY)
+CTLineDraw(tag, ctx)
 
 NSGraphicsContext.restoreGraphicsState()
 
