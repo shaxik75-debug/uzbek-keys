@@ -69,6 +69,14 @@ final class SettingsModel: ObservableObject {
     /// The keyboard writes this each time it opens with access to the shared settings.
     var keyboardConnected: Bool { d.double(forKey: "kbSeen") > 0 }
 
+    /// Speed check from the last time the keyboard was open:
+    /// taps, average delay, delays over 60 ms, longest delay, its key, longest keyboard work (ms).
+    var speed: [String]? {
+        guard let s = d.string(forKey: "lagInfo") else { return nil }
+        let p = s.components(separatedBy: "|")
+        return p.count == 6 ? p : nil
+    }
+
     /// Requests carried out by the keyboard the next time it opens.
     func clearWordMemory() { put(Date().timeIntervalSince1970, "memClear") }
     func paintNext() { put(true, "paintNext") }
@@ -299,6 +307,29 @@ struct SettingsView: View {
         }
     }
 
+    private func valueRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).foregroundColor(.secondary)
+        }
+    }
+
+    @ViewBuilder private var speedSection: some View {
+        if let p = m.speed {
+            Section(header: Text(t("Tezlik tekşiruvi", "Проверка скорости", "Speed check")),
+                    footer: Text(t("Klaviatura oxirgi marta oçilganda ölçandi. Keçikiş — barmoq tegishidan klaviatura uni olgunça.",
+                                   "Измерено, когда клавиатура была открыта в последний раз. Задержка — от касания пальцем до того, как клавиатура его получила.",
+                                   "Measured the last time the keyboard was open. Delay — from the finger touching the screen until the keyboard gets it."))) {
+                valueRow(t("Bosişlar", "Нажатий", "Taps"), p[0])
+                valueRow(t("Örtaça keçikiş", "Средняя задержка", "Average delay"), p[1] + " ms")
+                valueRow(t("60 ms dan ortiq", "Задержек больше 60 мс", "Delays over 60 ms"), p[2])
+                valueRow(t("Eng katta keçikiş", "Самая большая задержка", "Longest delay"), p[3] + " ms (" + p[4] + ")")
+                valueRow(t("Klaviatura işi (eng köp)", "Работа клавиатуры (макс.)", "Keyboard work (max)"), p[5] + " ms")
+            }
+        }
+    }
+
     @ViewBuilder private var footerSection: some View {
         Section {
             HStack {
@@ -320,6 +351,7 @@ struct SettingsView: View {
                 soundSection
                 lookSection
                 memorySection
+                speedSection
                 footerSection
             }
             .navigationTitle(t("Sozlamalar", "Настройки", "Settings"))
