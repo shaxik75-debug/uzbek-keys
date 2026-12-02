@@ -27,7 +27,10 @@ import android.widget.Toast;
 
 import java.util.HashMap;
 
-/** Setup screen: turn the keyboard on, keyboards, look, typing settings, try it, what's new, updates. by işax */
+/**
+ * Setup screen: turn the keyboard on, keyboards, look, typing settings, try it, what's new, updates.
+ * The language of this screen is chosen at the top: Özbekça, Русский, English. by işax
+ */
 public class MainActivity extends Activity {
 
     private static final int GREEN = 0xFF29923F;
@@ -38,7 +41,7 @@ public class MainActivity extends Activity {
     private static final String[] PAINT_RU = {"йцукенгшщзх", "фывапролджэ", "ячсмитьбю"};
     private static final String[][] PAINT_SPECIAL = {
             {"SHIFT", "⇧"}, {"DEL", "⌫"}, {"SYM1", "123"}, {"LANG", "🌐"},
-            {"EMOJI", "😊"}, {"TOGGLE", "öğ"}, {"SPACE", "probel"}, {"RET", "↵"}
+            {"EMOJI", "😊"}, {"TOGGLE", "öğ"}, {"SPACE", "___"}, {"RET", "↵"}
     };
 
     private interface IntCb {
@@ -46,6 +49,7 @@ public class MainActivity extends Activity {
     }
 
     private KeyPrefs kp;
+    private int ui = 1;
     private TextView status;
     private TextView updateText;
     private TextView newText;
@@ -55,26 +59,35 @@ public class MainActivity extends Activity {
     private LinearLayout colorBox;
     private int paintLayout = 0;
 
+    /** Text in the language chosen at the top of the screen. */
+    private String t(String uz, String ru, String en) {
+        return ui == 0 ? uz : (ui == 2 ? en : ru);
+    }
+
+    private String[] t(String[] uz, String[] ru, String[] en) {
+        return ui == 0 ? uz : (ui == 2 ? en : ru);
+    }
+
     private int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
     private TextView text(LinearLayout parent, String s, int sp) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setPadding(0, dp(4), 0, dp(4));
-        t.setLineSpacing(0, 1.15f);
-        parent.addView(t);
-        return t;
+        TextView tv = new TextView(this);
+        tv.setText(s);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setPadding(0, dp(4), 0, dp(4));
+        tv.setLineSpacing(0, 1.15f);
+        parent.addView(tv);
+        return tv;
     }
 
     private TextView heading(LinearLayout parent, String s) {
-        TextView t = text(parent, s, 18);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(GREEN);
-        t.setPadding(0, dp(18), 0, dp(4));
-        return t;
+        TextView tv = text(parent, s, 18);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextColor(GREEN);
+        tv.setPadding(0, dp(18), 0, dp(4));
+        return tv;
     }
 
     private void steps(LinearLayout parent, String... items) {
@@ -105,8 +118,8 @@ public class MainActivity extends Activity {
 
     /** A row of radio buttons; cb gets the index of the chosen one. */
     private void choice(LinearLayout parent, String title, String[] labels, int selected, final IntCb cb) {
-        TextView t = text(parent, title, 15);
-        t.setPadding(0, dp(12), 0, 0);
+        TextView tv = text(parent, title, 15);
+        tv.setPadding(0, dp(12), 0, 0);
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         RadioGroup g = new RadioGroup(this);
@@ -154,10 +167,49 @@ public class MainActivity extends Activity {
         parent.addView(hs);
     }
 
+    /** Özb / Рус / Eng buttons at the top: the language of this screen. */
+    private void languageButtons(LinearLayout parent) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_HORIZONTAL);
+        String[] names = {"Özb", "Рус", "Eng"};
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            Button b = new Button(this);
+            b.setText(names[i]);
+            b.setAllCaps(false);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            GradientDrawable d = new GradientDrawable();
+            d.setCornerRadius(dp(18));
+            if (i == ui) {
+                d.setColor(GREEN);
+                b.setTextColor(0xFFFFFFFF);
+                b.setTypeface(Typeface.DEFAULT_BOLD);
+            } else {
+                d.setColor(0x00000000);
+                d.setStroke(dp(1), GREEN);
+                b.setTextColor(GREEN);
+            }
+            b.setBackground(d);
+            b.setOnClickListener(v -> {
+                if (idx == ui) return;
+                kp.putInt("ui", idx);
+                recreate();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(78), dp(38));
+            lp.setMargins(dp(4), 0, dp(4), 0);
+            row.addView(b, lp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 0, 0, dp(12));
+        parent.addView(row, lp);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         kp = new KeyPrefs(this);
+        ui = kp.ui();
         ScrollView sv = new ScrollView(this);
         scroll = sv;
         LinearLayout l = new LinearLayout(this);
@@ -166,13 +218,16 @@ public class MainActivity extends Activity {
         l.setPadding(pad, pad, pad, pad);
         sv.addView(l);
 
+        languageButtons(l);
+
         TextView logo = text(l, "ö ğ ş ç", 40);
         logo.setTextColor(GREEN);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
         logo.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView title = text(l, "Uzbek Keys " + Updater.localName(this), 24);
         title.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView sub = text(l, "Özbek harflari uçun klaviatura\nКлавиатура для узбекских букв", 15);
+        TextView sub = text(l, t("Özbek harflari uçun klaviatura", "Клавиатура для узбекских букв",
+                "Keyboard for Uzbek letters"), 15);
         sub.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView author = text(l, AUTHOR, 15);
         author.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -180,35 +235,39 @@ public class MainActivity extends Activity {
         author.setTextColor(GREEN);
 
         // ---- turn on
-        heading(l, "Yoqiş / Как включить");
+        heading(l, t("Yoqiş", "Как включить", "Turn on"));
         status = text(l, "", 16);
-        button(l, "1. Klaviaturani yoqiş / Включить клавиатуру",
+        button(l, t("1. Klaviaturani yoqiş", "1. Включить клавиатуру", "1. Enable the keyboard"),
                 v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-        button(l, "2. Klaviaturani tanlaş / Выбрать клавиатуру", v -> {
+        button(l, t("2. Klaviaturani tanlaş", "2. Выбрать клавиатуру", "2. Choose the keyboard"), v -> {
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) imm.showInputMethodPicker();
         });
 
         // ---- keyboards
-        heading(l, "Klaviaturalar / Клавиатуры");
-        text(l, "Keraklilarini belgilang. Bayroqli tugma ular orasida almaştiradi.\n"
-                + "Отметьте нужные. Кнопка с флагом переключает между ними.", 14);
+        heading(l, t("Klaviaturalar", "Клавиатуры", "Keyboards"));
+        text(l, t("Keraklilarini belgilang. Bayroqli tugma ular orasida almaştiradi.",
+                "Отметьте нужные. Кнопка с флагом переключает между ними.",
+                "Tick the ones you need. The flag key switches between them."), 14);
         for (int i = 0; i < KeyPrefs.LANG_IDS.length; i++) {
             final String id = KeyPrefs.LANG_IDS[i];
             check(l, KeyPrefs.LANG_FLAGS[i] + "  " + KeyPrefs.LANG_NAMES[i] + "   (" + KeyPrefs.LANG_DESC[i] + ")",
                     kp.isLangOn(id), (b, on) -> {
                         if (!kp.setLangOn(id, on)) {
                             b.setChecked(true);
-                            Toast.makeText(this, "Hech bölmasa bitta klaviatura kerak / Нужна хотя бы одна клавиатура",
+                            Toast.makeText(this, t("Hech bölmasa bitta klaviatura kerak",
+                                    "Нужна хотя бы одна клавиатура", "At least one keyboard is needed"),
                                     Toast.LENGTH_SHORT).show();
                         }
                     });
         }
 
         // ---- look
-        heading(l, "Körinişi / Внешний вид");
-        choice(l, "Tugmalar rangi / Цвет клавиш",
-                new String[]{"Apple", "Bir rang / Один цвет", "Kamalak / Радуга", "Har biri özgaça / Каждая своя"},
+        heading(l, t("Körinişi", "Внешний вид", "Look"));
+        choice(l, t("Tugmalar rangi", "Цвет клавиш", "Key colour"),
+                t(new String[]{"Apple", "Bir rang", "Kamalak", "Har biri özgaça"},
+                        new String[]{"Apple", "Один цвет", "Радуга", "Каждая своя"},
+                        new String[]{"Apple", "One colour", "Rainbow", "Each its own"}),
                 kp.colorMode(), v -> {
                     kp.putInt("cmode", v);
                     refreshColors();
@@ -217,30 +276,66 @@ public class MainActivity extends Activity {
         colorBox.setOrientation(LinearLayout.VERTICAL);
         l.addView(colorBox);
         refreshColors();
-        choice(l, "Tugmalar şakli / Форма клавиш",
-                new String[]{"Apple", "Yumaloq burçak / Скруглённые", "Dumaloq / Круглые"},
+
+        final String trTitle = t("Tugmalar şaffofligi", "Прозрачность клавиш", "Key transparency");
+        final TextView trText = text(l, trTitle + ": " + kp.transparency() + "%", 15);
+        trText.setPadding(0, dp(12), 0, 0);
+        SeekBar tr = new SeekBar(this);
+        tr.setMax(90);
+        tr.setProgress(kp.transparency());
+        tr.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int v, boolean fromUser) {
+                trText.setText(trTitle + ": " + v + "%");
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                kp.putInt("transp", s.getProgress());
+            }
+        });
+        l.addView(tr, new LinearLayout.LayoutParams(-1, -2));
+
+        choice(l, t("Tugmalar şakli", "Форма клавиш", "Key shape"),
+                t(new String[]{"Apple", "Yumaloq burçak", "Dumaloq"},
+                        new String[]{"Apple", "Скруглённые", "Круглые"},
+                        new String[]{"Apple", "Rounded", "Round"}),
                 kp.shape(), v -> kp.putInt("shape", v));
-        choice(l, "Tugmalar balandligi / Высота клавиш",
-                new String[]{"Past / Низкая", "Örta / Средняя", "Baland / Высокая"},
+        choice(l, t("Tugmalar balandligi", "Высота клавиш", "Key height"),
+                t(new String[]{"Past", "Örta", "Baland"},
+                        new String[]{"Низкая", "Средняя", "Высокая"},
+                        new String[]{"Low", "Medium", "High"}),
                 kp.height(), v -> kp.putInt("height", v));
         int w = 1;
         for (int i = 0; i < KeyPrefs.WEIGHTS.length; i++) {
             if (KeyPrefs.WEIGHTS[i] == kp.weight()) w = i;
         }
-        choice(l, "Harflar qalinligi / Жирность клавиш",
-                new String[]{"Ingiçka / Тонкий", "Oddiy / Обычный", "Örta / Средний", "Qalin / Жирный"},
+        choice(l, t("Harflar qalinligi", "Жирность клавиш", "Letter weight"),
+                t(new String[]{"Ingiçka", "Oddiy", "Örta", "Qalin"},
+                        new String[]{"Тонкий", "Обычный", "Средний", "Жирный"},
+                        new String[]{"Light", "Regular", "Medium", "Bold"}),
                 w, v -> kp.putInt("weight", KeyPrefs.WEIGHTS[v]));
-        choice(l, "Mavzu / Тема",
-                new String[]{"Telefondagidek / Как в телефоне", "Yoruğ / Светлая", "Qoronği / Тёмная"},
+        choice(l, t("Mavzu", "Тема", "Theme"),
+                t(new String[]{"Telefondagidek", "Yoruğ", "Qoronği"},
+                        new String[]{"Как в телефоне", "Светлая", "Тёмная"},
+                        new String[]{"Like the phone", "Light", "Dark"}),
                 kp.theme(), v -> kp.putInt("theme", v));
 
         // ---- typing
-        heading(l, "Yoziş / Ввод");
-        check(l, "Harflarni almaştiriş (o' → ö, sh → ş) / Замена букв", kp.replace(), (b, on) -> kp.setReplace(on));
-        check(l, "Tezkor iboralar / Быстрые фразы\naa, Aa, AA → Assalomu Alaykum · vv → Va Alaykum Assalom · rr → Rahmat",
+        heading(l, t("Yoziş", "Ввод", "Typing"));
+        check(l, t("Harflarni almaştiriş (o' → ö, sh → ş)", "Замена букв (o' → ö, sh → ş)",
+                "Replace letters (o' → ö, sh → ş)"), kp.replace(), (b, on) -> kp.setReplace(on));
+        check(l, t("Tezkor iboralar", "Быстрые фразы", "Quick phrases")
+                        + "\naa, Aa, AA → Assalomu Alaykum · vv → Va Alaykum Assalom · rr → Rahmat",
                 kp.phrases(), (b, on) -> kp.putBool("phrases", on));
-        check(l, "Söz takliflari / Подсказки слов", kp.suggest(), (b, on) -> kp.putBool("suggest", on));
-        final TextView volText = text(l, "Ovoz balandligi / Громкость: " + kp.volume() + "%", 15);
+        check(l, t("Söz takliflari", "Подсказки слов", "Word suggestions"), kp.suggest(),
+                (b, on) -> kp.putBool("suggest", on));
+        final String volTitle = t("Ovoz balandligi", "Громкость звука клавиш", "Key click volume");
+        final TextView volText = text(l, volTitle + ": " + kp.volume() + "%", 15);
         volText.setPadding(0, dp(12), 0, 0);
         SeekBar sb = new SeekBar(this);
         sb.setMax(100);
@@ -248,7 +343,7 @@ public class MainActivity extends Activity {
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar s, int v, boolean fromUser) {
-                volText.setText("Ovoz balandligi / Громкость: " + v + "%");
+                volText.setText(volTitle + ": " + v + "%");
             }
 
             @Override
@@ -264,52 +359,64 @@ public class MainActivity extends Activity {
             }
         });
         l.addView(sb, new LinearLayout.LayoutParams(-1, -2));
-        button(l, "Söz xotirasini tozalaş / Очистить память слов", v -> {
+        button(l, t("Söz xotirasini tozalaş", "Очистить память слов", "Clear word memory"), v -> {
             kp.clearWordMemory(this);
-            Toast.makeText(this, "Tozalandi / Очищено", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, t("Tozalandi", "Очищено", "Cleared"), Toast.LENGTH_SHORT).show();
         });
 
         // ---- how to use
-        heading(l, "Qanday foydalaniş");
-        steps(l,
-                "Odatdagidek yozing — harflar özi almaşadi:\no' → ö    g' → ğ    sh → ş    ch → ç",
-                "aa + probel → Assalomu Alaykum\nvv + probel → Va Alaykum Assalom\nrr + probel → Rahmat\n(Aa va AA ham işlaydi)",
-                "Almaşiş kerak bölmasa (masalan, inglizça «sh») — darhol ⌫ ni bosing.",
-                "Bayroqli tugma (🇺🇿 YA) — klaviaturani almaştiradi. Bosib tursangiz — telefondagi boşqa klaviaturalar.",
-                "😊 — smayliklar. «öğ» tugmasi — almaşişni yoqadi / öçiradi.",
-                "Klaviatura köp yozgan sözlaringizni eslab qoladi va tepada taklif qiladi.",
-                "o, g, s, c ni bosib turing — ö, ğ, ş, ç.",
-                "Ikki marta probel — nuqta. Probelni bosib turib suring — kursor yuradi.");
+        heading(l, t("Qanday foydalaniş", "Как пользоваться", "How to use"));
+        if (ui == 0) {
+            steps(l,
+                    "Odatdagidek yozing — harflar özi almaşadi:\no' → ö    g' → ğ    sh → ş    ch → ç",
+                    "aa + probel → Assalomu Alaykum\nvv + probel → Va Alaykum Assalom\nrr + probel → Rahmat\n(Aa va AA ham işlaydi)",
+                    "Almaşiş kerak bölmasa (masalan, inglizça «sh») — darhol ⌫ ni bosing.",
+                    "Bayroqli tugma (🇺🇿 YA) — klaviaturani almaştiradi. Bosib tursangiz — telefondagi boşqa klaviaturalar.",
+                    "😊 — smayliklar. «öğ» tugmasi — almaşişni yoqadi / öçiradi.",
+                    "Klaviatura köp yozgan sözlaringizni eslab qoladi va tepada taklif qiladi.",
+                    "o, g, s, c ni bosib turing — ö, ğ, ş, ç. Ruscha: е ni bosib turing — ё, ь — ъ.",
+                    "Ikki marta probel — nuqta. Probelni bosib turib suring — kursor yuradi.");
+        } else if (ui == 2) {
+            steps(l,
+                    "Type as usual — the letters change by themselves:\no' → ö    g' → ğ    sh → ş    ch → ç",
+                    "aa + space → Assalomu Alaykum\nvv + space → Va Alaykum Assalom\nrr + space → Rahmat\n(Aa and AA work too)",
+                    "Don't want the change (for example English «sh»)? Tap ⌫ right away.",
+                    "The flag key (🇺🇿 YA) switches the keyboard. Hold it for the phone's other keyboards.",
+                    "😊 — emoji. The «öğ» key turns the replacement on and off.",
+                    "The keyboard remembers the words you type often and suggests them at the top.",
+                    "Hold o, g, s, c for ö, ğ, ş, ç. Russian: hold е for ё, ь for ъ.",
+                    "Double space types a full stop. Hold the space bar and slide to move the cursor.");
+        } else {
+            steps(l,
+                    "Пишите как обычно — буквы меняются сами:\no' → ö    g' → ğ    sh → ş    ch → ç",
+                    "aa + пробел → Assalomu Alaykum\nvv + пробел → Va Alaykum Assalom\nrr + пробел → Rahmat\n(работают и Aa, AA)",
+                    "Если замена не нужна (например, английское «sh») — сразу нажмите ⌫.",
+                    "Кнопка с флагом (🇺🇿 YA) — сменить клавиатуру. Если удерживать — другие клавиатуры телефона.",
+                    "😊 — смайлики. Кнопка «öğ» — включить / выключить замену.",
+                    "Клавиатура запоминает ваши частые слова и подсказывает их сверху.",
+                    "Удерживайте o, g, s, c — ö, ğ, ş, ç. В русской: удерживайте е — ё, ь — ъ.",
+                    "Два пробела — точка. Удерживайте пробел и ведите пальцем — курсор.");
+        }
 
-        heading(l, "Как пользоваться");
-        steps(l,
-                "Пишите как обычно — буквы меняются сами:\no' → ö    g' → ğ    sh → ş    ch → ç",
-                "aa + пробел → Assalomu Alaykum\nvv + пробел → Va Alaykum Assalom\nrr + пробел → Rahmat\n(работают и Aa, AA)",
-                "Если замена не нужна (например, английское «sh») — сразу нажмите ⌫.",
-                "Кнопка с флагом (🇺🇿 YA) — сменить клавиатуру. Если удерживать — другие клавиатуры телефона.",
-                "😊 — смайлики. Кнопка «öğ» — включить / выключить замену.",
-                "Клавиатура запоминает ваши частые слова и подсказывает их сверху.",
-                "Удерживайте o, g, s, c — ö, ğ, ş, ç.",
-                "Два пробела — точка. Удерживайте пробел и ведите пальцем — курсор.");
-
-        heading(l, "Sinab köring / Проверка");
+        heading(l, t("Sinab köring", "Проверка", "Try it"));
         EditText test = new EditText(this);
-        test.setHint("Bu yerda yozing / Пишите здесь");
+        test.setHint(t("Bu yerda yozing", "Пишите здесь", "Type here"));
         test.setMinLines(3);
         l.addView(test, new LinearLayout.LayoutParams(-1, -2));
 
         // ---- updates
-        updateHeading = heading(l, "Yangilaniş / Обновления");
+        updateHeading = heading(l, t("Yangilaniş", "Обновления", "Updates"));
         updateText = text(l, "", 14);
         newText = text(l, "", 14);
         newText.setVisibility(View.GONE);
-        button(l, "Yangilanişni tekşiriş / Проверить обновления", v -> checkUpdate());
-        downloadButton = button(l, "Yuklab oliş / Скачать обновление", v -> Updater.openDownload(MainActivity.this));
+        button(l, t("Yangilanişni tekşiriş", "Проверить обновления", "Check for updates"), v -> checkUpdate());
+        downloadButton = button(l, t("Yuklab oliş", "Скачать обновление", "Download the update"),
+                v -> Updater.openDownload(MainActivity.this));
         downloadButton.setVisibility(View.GONE);
 
         String mine = Updater.localWhatsNew(this);
         if (mine.length() > 0) {
-            heading(l, "Yangiliklar / Что нового (" + Updater.localName(this) + ")");
+            heading(l, t("Yangiliklar", "Что нового", "What's new") + " (" + Updater.localName(this) + ")");
             text(l, mine, 14);
         }
 
@@ -327,34 +434,38 @@ public class MainActivity extends Activity {
         colorBox.removeAllViews();
         int mode = kp.colorMode();
         if (mode == KeyPrefs.COLOR_APPLE) {
-            text(colorBox, "Apple kabi / Как у Apple.", 14);
+            text(colorBox, t("Apple kabi.", "Как у Apple.", "Like Apple."), 14);
         } else if (mode == KeyPrefs.COLOR_RAINBOW) {
-            text(colorBox, "Har bir tugma özgaça rangda / Все клавиши разного цвета.", 14);
+            text(colorBox, t("Har bir tugma özgaça rangda.", "Все клавиши разного цвета.",
+                    "Every key has its own colour."), 14);
         } else if (mode == KeyPrefs.COLOR_ONE) {
-            text(colorBox, "Harflar / Буквы", 14);
+            text(colorBox, t("Harflar", "Буквы", "Letters"), 14);
             swatches(colorBox, kp.oneColor(), v -> {
                 kp.putInt("one", v);
                 refreshColors();
             });
-            text(colorBox, "Xizmat tugmalari / Служебные клавиши (⇧ ⌫ 123 ↵)", 14);
+            text(colorBox, t("Xizmat tugmalari (⇧ ⌫ 123 ↵)", "Служебные клавиши (⇧ ⌫ 123 ↵)",
+                    "Function keys (⇧ ⌫ 123 ↵)"), 14);
             swatches(colorBox, kp.oneSpecial(), v -> {
                 kp.putInt("oneSp", v);
                 refreshColors();
             });
         } else {
-            text(colorBox, "1. Rangni tanlang / Выберите цвет", 14);
+            text(colorBox, t("1. Rangni tanlang", "1. Выберите цвет", "1. Pick a colour"), 14);
             swatches(colorBox, kp.brush(), v -> {
                 kp.putInt("brush", v);
                 refreshColors();
             });
-            text(colorBox, "2. Tugmaga bosing — u böyaladi / Нажмите на клавишу — она окрасится", 14);
-            choice(colorBox, "Klaviatura / Раскладка", new String[]{"Lotin / Латиница", "Ўзбекча", "Русский"},
+            text(colorBox, t("2. Tugmaga bosing — u böyaladi", "2. Нажмите на клавишу — она окрасится",
+                    "2. Tap a key to paint it"), 14);
+            choice(colorBox, t("Klaviatura", "Раскладка", "Layout"),
+                    new String[]{t("Lotin", "Латиница", "Latin"), "Ўзбекча", "Русский"},
                     paintLayout, v -> {
                         paintLayout = v;
                         refreshColors();
                     });
             paintGrid(colorBox);
-            button(colorBox, "Ranglarni tiklaş / Сбросить цвета", v -> {
+            button(colorBox, t("Ranglarni tiklaş", "Сбросить цвета", "Reset colours"), v -> {
                 kp.clearCustomColors();
                 refreshColors();
             });
@@ -395,24 +506,24 @@ public class MainActivity extends Activity {
     }
 
     private TextView paintKey(final String id, String label, HashMap<String, Integer> custom) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setGravity(Gravity.CENTER);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        t.setSingleLine(true);
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setGravity(Gravity.CENTER);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tv.setSingleLine(true);
         Integer c = custom.get(id);
         int bg = c != null ? c : 0xFFFFFFFF;
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(5));
         d.setColor(bg);
-        t.setBackground(d);
-        t.setTextColor(KeyPrefs.textOn(bg));
-        t.setPadding(0, dp(9), 0, dp(9));
-        t.setOnClickListener(v -> {
+        tv.setBackground(d);
+        tv.setTextColor(KeyPrefs.textOn(bg));
+        tv.setPadding(0, dp(9), 0, dp(9));
+        tv.setOnClickListener(v -> {
             kp.setCustomColor(id, kp.brush());
             refreshColors();
         });
-        return t;
+        return tv;
     }
 
     // ---------------------------------------------------------------- status and updates
@@ -440,38 +551,48 @@ public class MainActivity extends Activity {
         String current = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         boolean chosen = current != null && current.startsWith(getPackageName() + "/");
         String s;
-        if (!on) s = "⚠ Klaviatura yoqilmagan / Клавиатура не включена — нажмите 1";
-        else if (!chosen) s = "⚠ Klaviatura tanlanmagan / Клавиатура не выбрана — нажмите 2";
-        else s = "✅ Hammasi tayyor / Всё готово";
+        if (!on) {
+            s = t("⚠ Klaviatura yoqilmagan — 1 ni bosing", "⚠ Клавиатура не включена — нажмите 1",
+                    "⚠ The keyboard is off — tap 1");
+        } else if (!chosen) {
+            s = t("⚠ Klaviatura tanlanmagan — 2 ni bosing", "⚠ Клавиатура не выбрана — нажмите 2",
+                    "⚠ The keyboard isn't chosen — tap 2");
+        } else {
+            s = t("✅ Hammasi tayyor", "✅ Всё готово", "✅ All set");
+        }
         status.setText(s);
     }
 
     /** Shows what the new build adds or fixes, above the download button. */
     private void showRemoteWhatsNew() {
-        Updater.fetchWhatsNew(this, t -> {
-            if (t == null || t.length() == 0) {
+        Updater.fetchWhatsNew(this, txt -> {
+            if (txt == null || txt.length() == 0) {
                 newText.setVisibility(View.GONE);
                 return;
             }
-            newText.setText("Yangi versiyada / В новой версии:\n" + t);
+            newText.setText(t("Yangi versiyada:", "В новой версии:", "In the new version:") + "\n" + txt);
             newText.setVisibility(View.VISIBLE);
         });
     }
 
     private void checkUpdate() {
-        updateText.setText("Tekşirilmoqda… / Проверяю…");
+        updateText.setText(t("Tekşirilmoqda…", "Проверяю…", "Checking…"));
         Updater.check(this, (remote, local) -> {
             if (remote < 0) {
-                updateText.setText("Internet yöq / Нет связи с сервером обновлений");
+                updateText.setText(t("Internet yöq", "Нет связи с сервером обновлений",
+                        "No connection to the update server"));
                 downloadButton.setVisibility(View.GONE);
                 newText.setVisibility(View.GONE);
             } else if (remote > local) {
-                updateText.setText("Yangi versiya: " + remote + " (sizda " + local + ") / Есть новая версия");
+                updateText.setText(t("Yangi versiya: " + remote + " (sizda " + local + ")",
+                        "Есть новая версия: " + remote + " (у вас " + local + ")",
+                        "New version: " + remote + " (you have " + local + ")"));
                 downloadButton.setVisibility(View.VISIBLE);
                 showRemoteWhatsNew();
                 scroll.post(() -> scroll.smoothScrollTo(0, updateHeading.getTop()));
             } else {
-                updateText.setText("Eng söngi versiya / Последняя версия (" + local + ")");
+                updateText.setText(t("Eng söngi versiya (" + local + ")", "Последняя версия (" + local + ")",
+                        "You have the latest version (" + local + ")"));
                 downloadButton.setVisibility(View.GONE);
                 newText.setVisibility(View.GONE);
             }
