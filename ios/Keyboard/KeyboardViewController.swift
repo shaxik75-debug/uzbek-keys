@@ -531,9 +531,9 @@ final class KeyboardViewController: UIInputViewController {
         let keys: CGFloat = isLandscape ? 160 : [190, 206, 236][heightIdx]
         let normal = barHeight + keys
         if !settingsView.isHidden {
-            // Settings open on the whole screen (everything below the status bar).
-            // Leave room for the status bar / Dynamic Island on top and the globe-mic row below.
-            return max(normal, UIScreen.main.bounds.height - (isLandscape ? 60 : 165))
+            // Settings open on the whole screen: only the status bar / Dynamic Island on top
+            // and the system globe-mic row below stay outside the keyboard.
+            return max(normal, UIScreen.main.bounds.height - (isLandscape ? 44 : 130))
         }
         return normal
     }
