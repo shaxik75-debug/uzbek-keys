@@ -1,4 +1,5 @@
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import AudioToolbox
 import AVFoundation
 
@@ -334,24 +335,76 @@ final class KeyView: UIView {
 }
 
 /// Receives every touch of the keyboard (multi-touch); the keys themselves ignore touches.
+///
+/// The touches come through a gesture recognizer, not the view's own touch methods: iOS holds back touches
+/// sent to views near the screen edges while it waits for its own edge gestures (so "a", "q", "p" were typed
+/// late), but gesture recognizers get every touch the moment it happens.
 final class TouchView: UIView {
     var onBegan: ((UITouch, UIEvent?) -> Void)?
     var onMoved: ((UITouch, UIEvent?) -> Void)?
     var onEnded: ((UITouch, UIEvent?, Bool) -> Void)?
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    private var catcher: InstantTouchRecognizer?
+
+    /// Called once by the keyboard after the handlers are set.
+    func catchTouches() {
+        guard catcher == nil else { return }
+        let g = InstantTouchRecognizer(target: nil, action: nil)
+        g.cancelsTouchesInView = false
+        g.delaysTouchesBegan = false
+        g.delaysTouchesEnded = false
+        g.owner = self
+        addGestureRecognizer(g)
+        catcher = g
+    }
+
+    // The recognizer handles the touches; the view only stops them from going further.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
+}
+
+/// Passes every touch on at once and never takes over, so it does not get in the way of anything.
+final class InstantTouchRecognizer: UIGestureRecognizer {
+    weak var owner: TouchView?
+    private var active = Set<UITouch>()
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         // Several fingers in one event: handle them in the order they touched (no swapped or lost letters).
-        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { onBegan?(t, event) }
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
+            active.insert(t)
+            owner?.onBegan?(t, event)
+        }
     }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { onMoved?(t, event) }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        for t in touches { owner?.onMoved?(t, event) }
     }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { onEnded?(t, event, false) }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
+            active.remove(t)
+            owner?.onEnded?(t, event, false)
+        }
+        if active.isEmpty { state = .failed }
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { onEnded?(t, event, true) }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        for t in touches {
+            active.remove(t)
+            owner?.onEnded?(t, event, true)
+        }
+        if active.isEmpty { state = .failed }
     }
+
+    override func reset() {
+        super.reset()
+        active.removeAll()
+    }
+
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
 
 // MARK: - Keyboard
@@ -605,6 +658,7 @@ final class KeyboardViewController: UIInputViewController {
         keysView.onBegan = { [weak self] t, e in self?.touchBegan(t, e) }
         keysView.onMoved = { [weak self] t, e in self?.touchMoved(t, e) }
         keysView.onEnded = { [weak self] t, e, c in self?.touchEnded(t, e, cancelled: c) }
+        keysView.catchTouches()
         view.addSubview(keysView)
 
         setupBar()
