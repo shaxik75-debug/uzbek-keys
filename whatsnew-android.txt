@@ -1,6 +1,2 @@
-- Ruscha klaviatura Apple kabi: belgilarda ₽, probelda «Пробел», е → ё va ь → ъ bosib turilganda.
-  Русская клавиатура как у Apple: ₽ в знаках, «Пробел» на пробеле, ё и ъ долгим нажатием на е и ь.
-- Yangi sozlama: tugmalar şaffofligi.
-  Новая настройка: прозрачность клавиш.
-- Ilova tili: tepada Özb / Рус / Eng tugmalari.
-  Язык приложения: кнопки Özb / Рус / Eng вверху.
+- Ilova belgisida kiçik «by işax» yozuvi.
+  На значке приложения маленькая надпись «by işax».
