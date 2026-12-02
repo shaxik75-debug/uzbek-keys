@@ -1050,6 +1050,159 @@ final class KeyboardViewController: UIInputViewController {
         settingsMessage.font = .systemFont(ofSize: 13)
         settingsMessage.textColor = .systemRed
         settingsMessage.numberOfLines = 0
+        setupGlow()
+    }
+
+    // MARK: Settings animation: glowing frame with sparkles, rows appear from a blur with a blue wave
+    // (the same look as the «Improve» animation in Telegram).
+
+    private let glowView = UIView()
+    private let glowGradient = CAGradientLayer()
+    private let glowMask = CAShapeLayer()
+    private let sparkles = CAEmitterLayer()
+    private var glowToken = 0
+
+    private func setupGlow() {
+        glowView.isUserInteractionEnabled = false
+        glowView.alpha = 0
+        glowGradient.colors = [UIColor.systemBlue.cgColor, UIColor.systemPurple.cgColor,
+                               UIColor.systemTeal.cgColor, UIColor.systemBlue.cgColor]
+        glowGradient.startPoint = CGPoint(x: 0, y: 0)
+        glowGradient.endPoint = CGPoint(x: 1, y: 1)
+        glowMask.fillColor = UIColor.clear.cgColor
+        glowMask.strokeColor = UIColor.white.cgColor
+        glowMask.lineWidth = 3
+        glowGradient.mask = glowMask
+        glowView.layer.addSublayer(glowGradient)
+        glowView.layer.shadowColor = UIColor.systemBlue.cgColor
+        glowView.layer.shadowRadius = 9
+        glowView.layer.shadowOpacity = 0.9
+        glowView.layer.shadowOffset = .zero
+
+        let cell = CAEmitterCell()
+        cell.contents = sparkleImage()
+        cell.birthRate = 45
+        cell.lifetime = 1.1
+        cell.lifetimeRange = 0.4
+        cell.velocity = 10
+        cell.velocityRange = 12
+        cell.emissionRange = .pi * 2
+        cell.scale = 0.45
+        cell.scaleRange = 0.35
+        cell.alphaSpeed = -0.9
+        cell.color = UIColor(red: 0.65, green: 0.82, blue: 1, alpha: 1).cgColor
+        sparkles.emitterCells = [cell]
+        sparkles.emitterShape = .rectangle
+        sparkles.emitterMode = .outline
+        sparkles.renderMode = .additive
+        sparkles.birthRate = 0
+        glowView.layer.addSublayer(sparkles)
+        settingsView.addSubview(glowView)
+    }
+
+    private func sparkleImage() -> CGImage? {
+        let r = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+        return r.image { ctx in
+            UIColor.white.setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 8, height: 8))
+        }.cgImage
+    }
+
+    private func layoutGlow() {
+        let bounds = settingsView.bounds
+        let frame = bounds.insetBy(dx: 2, dy: 2)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glowView.frame = bounds
+        glowGradient.frame = bounds
+        glowMask.frame = bounds
+        glowMask.path = UIBezierPath(roundedRect: frame, cornerRadius: 20).cgPath
+        sparkles.frame = bounds
+        sparkles.emitterPosition = CGPoint(x: frame.midX, y: frame.midY)
+        sparkles.emitterSize = frame.size
+        CATransaction.commit()
+    }
+
+    /// Glowing frame with sparkles for a moment, then it fades away.
+    private func playGlow() {
+        glowToken += 1
+        let token = glowToken
+        settingsView.bringSubviewToFront(glowView)
+        layoutGlow()
+        let blue = UIColor.systemBlue.cgColor
+        let purple = UIColor.systemPurple.cgColor
+        let teal = UIColor.systemTeal.cgColor
+        let flow = CABasicAnimation(keyPath: "colors")
+        flow.fromValue = [blue, purple, teal, blue]
+        flow.toValue = [teal, blue, purple, teal]
+        flow.duration = 0.7
+        flow.autoreverses = true
+        flow.repeatCount = .infinity
+        glowGradient.add(flow, forKey: "flow")
+        let turn = CABasicAnimation(keyPath: "startPoint")
+        turn.fromValue = CGPoint(x: 0, y: 0)
+        turn.toValue = CGPoint(x: 1, y: 0)
+        turn.duration = 1.4
+        turn.repeatCount = .infinity
+        glowGradient.add(turn, forKey: "turn")
+        sparkles.beginTime = CACurrentMediaTime()
+        sparkles.birthRate = 1
+        UIView.animate(withDuration: 0.25) { self.glowView.alpha = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            guard let self = self, self.glowToken == token else { return }
+            self.sparkles.birthRate = 0
+            UIView.animate(withDuration: 0.6, animations: {
+                self.glowView.alpha = 0
+            }, completion: { _ in
+                if self.glowToken == token { self.glowGradient.removeAllAnimations() }
+            })
+        }
+    }
+
+    private func stopGlow() {
+        glowToken += 1
+        sparkles.birthRate = 0
+        glowView.alpha = 0
+        glowGradient.removeAllAnimations()
+    }
+
+    /// Labels whose colour can be animated (not the ones inside buttons or segmented controls).
+    private func waveLabels(in v: UIView) -> [UILabel] {
+        if let l = v as? UILabel { return [l] }
+        if v is UIButton || v is UISegmentedControl || v is UISwitch || v is UISlider { return [] }
+        return v.subviews.flatMap { waveLabels(in: $0) }
+    }
+
+    /// The list sharpens out of a blur and the rows appear one after another with a blue wave over the text.
+    private func revealSettings() {
+        let blur = UIVisualEffectView(effect: UIBlurEffect(style: isDark ? .dark : .light))
+        blur.frame = settingsScroll.frame
+        blur.isUserInteractionEnabled = false
+        settingsView.insertSubview(blur, aboveSubview: settingsScroll)
+        UIView.animate(withDuration: 0.55, delay: 0, options: [.curveEaseOut], animations: {
+            blur.effect = nil
+        }, completion: { _ in
+            blur.removeFromSuperview()
+        })
+        for (i, row) in settingsStack.arrangedSubviews.enumerated() {
+            let delay = 0.035 * Double(min(i, 24))
+            row.alpha = 0
+            row.transform = CGAffineTransform(translationX: 0, y: 10)
+            let labels = waveLabels(in: row)
+            let colors = labels.map { $0.textColor }
+            for l in labels { l.textColor = UIColor.systemBlue }
+            UIView.animate(withDuration: 0.35, delay: delay, options: [.curveEaseOut, .allowUserInteraction], animations: {
+                row.alpha = 1
+                row.transform = .identity
+            }, completion: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay + 0.3) {
+                for (l, c) in zip(labels, colors) {
+                    UIView.transition(with: l, duration: 0.45, options: [.transitionCrossDissolve, .allowUserInteraction], animations: {
+                        l.textColor = c
+                    }, completion: nil)
+                }
+            }
+        }
     }
 
     private func layoutSettings() {
@@ -1058,6 +1211,7 @@ final class KeyboardViewController: UIInputViewController {
         settingsTitle.frame = CGRect(x: 14, y: 8, width: W - 170, height: 36)
         settingsDone.frame = CGRect(x: W - 154, y: 8, width: 146, height: 36)
         settingsScroll.frame = CGRect(x: 0, y: 48, width: W, height: max(0, H - 48))
+        layoutGlow()
     }
 
     private func sectionLabel(_ t: String) -> UILabel {
@@ -1163,9 +1317,18 @@ final class KeyboardViewController: UIInputViewController {
         view.setNeedsLayout()
         layoutSettings()
         settingsScroll.contentOffset = .zero
+        // Start the animation once the settings have their final size.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.settingsView.isHidden else { return }
+            self.view.layoutIfNeeded()
+            self.layoutSettings()
+            self.revealSettings()
+            self.playGlow()
+        }
     }
 
     @objc private func closeSettings() {
+        stopGlow()
         settingsView.isHidden = true
         keysView.isHidden = false
         bar.isHidden = false
@@ -1207,6 +1370,9 @@ final class KeyboardViewController: UIInputViewController {
             guard let self = self, let s = langSeg else { return }
             self.prefs.ui = s.selectedSegmentIndex
             self.buildSettingsContent()
+            self.settingsView.layoutIfNeeded()
+            self.revealSettings()
+            self.playGlow()
         }, for: .valueChanged)
         settingsStack.addArrangedSubview(langSeg)
 
