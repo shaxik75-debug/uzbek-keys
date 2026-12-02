@@ -492,6 +492,8 @@ final class KeyboardViewController: UIInputViewController {
     }()
 
     private var barHeight: CGFloat { isLandscape ? 30 : 36 }
+    /// The touch area of the keys reaches this far up into the suggestion bar.
+    private let touchExtra: CGFloat = 12
     private var keyboardHeight: CGFloat {
         let keys: CGFloat = isLandscape ? 160 : [190, 206, 236][heightIdx]
         return barHeight + keys
@@ -561,6 +563,7 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(keysView)
 
         setupBar()
+        view.insertSubview(keysView, aboveSubview: bar)
         setupEmoji()
         setupSettings()
 
@@ -642,8 +645,24 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidAppear(animated)
         // The system delays touches near the screen edges (q, p, the bottom row) while it waits for its own
         // gestures. Apple's keyboard has no such delay, so switch it off for our window.
-        if let gr = view.window?.gestureRecognizers {
-            for g in gr { g.delaysTouchesBegan = false }
+        freeSystemGestures()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.freeSystemGestures() }
+    }
+
+    /// System gesture recognizers on the keyboard window and the views around it hold back touches
+    /// (and with fast two-thumb typing a held-back touch can be lost). Apple's keyboard has no such wait.
+    private func freeSystemGestures() {
+        var v: UIView? = view
+        while let x = v {
+            for g in x.gestureRecognizers ?? [] where !(g.view === keysView) {
+                g.delaysTouchesBegan = false
+                g.delaysTouchesEnded = false
+            }
+            v = x.superview
+        }
+        for g in view.window?.gestureRecognizers ?? [] {
+            g.delaysTouchesBegan = false
+            g.delaysTouchesEnded = false
         }
     }
 
@@ -1276,7 +1295,7 @@ final class KeyboardViewController: UIInputViewController {
         let bh = barHeight
         bar.frame = CGRect(x: 0, y: 0, width: W, height: bh)
         layoutBar()
-        keysView.frame = CGRect(x: 0, y: bh, width: W, height: H - bh)
+        keysView.frame = CGRect(x: 0, y: bh - touchExtra, width: W, height: H - bh + touchExtra)
         emojiView.frame = view.bounds
         settingsView.frame = view.bounds
         if mode == .emoji { layoutEmoji() }
@@ -1295,12 +1314,12 @@ final class KeyboardViewController: UIInputViewController {
         let gap: CGFloat = cols > 10 ? 4.5 : g10
         let unit = (W - 2 * side - CGFloat(cols - 1) * gap) / CGFloat(cols)
         let unit10 = (W - 2 * side - 9 * g10) / 10
-        gridTop = topPad
+        gridTop = topPad + touchExtra
         gridKeyH = keyH
         gridGap = rowGap
 
         for (r, row) in rows.enumerated() {
-            let y = topPad + CGFloat(r) * (keyH + rowGap)
+            let y = topPad + touchExtra + CGFloat(r) * (keyH + rowGap)
             var frames: [CGRect] = []
             func add(_ x: CGFloat, _ w: CGFloat) {
                 frames.append(CGRect(x: x, y: y, width: w, height: keyH))
@@ -1601,7 +1620,7 @@ final class KeyboardViewController: UIInputViewController {
     private func scheduleHold(_ t: UITouch, _ action: @escaping () -> Void) {
         holdTimer?.invalidate()
         holdTouch = t
-        holdTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+        holdTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
             self?.holdTimer = nil
             self?.holdTouch = nil
             action()
@@ -1626,7 +1645,15 @@ final class KeyboardViewController: UIInputViewController {
             }
             return
         }
-        if cursorTouch != nil || altTouch != nil { return }
+        if cursorTouch != nil { return }
+        if let at = altTouch {
+            // Another finger came while a long-press choice was shown: keep the plain letter and go on typing.
+            altTouch = nil
+            altText = nil
+            hidePopup()
+            if let ok = touchKeys[at] { unpress(ok) }
+            touchKeys[at] = nil
+        }
         // Fast typing: a new finger types what the other fingers are still holding, like the Apple keyboard.
         for (other, ok) in touchKeys where other !== t && armed.contains(other) {
             armed.remove(other)
