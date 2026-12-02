@@ -1,6 +1,6 @@
-- Ekran çetidagi tugmalar (a, q, p, l) endi darhol bosiladi, keçikiş yöq.
-  Клавиши у края экрана (a, q, p, l) теперь нажимаются сразу, без задержки.
-- ⚙ endi sozlamalarni Uzbek Keys ilovasida butun ekranda oçadi (klaviaturada «Töliq ruxsat» yoqilgan bölişi kerak).
-  ⚙ теперь открывает настройки на весь экран в приложении Uzbek Keys (у клавиатуры должен быть включён «Полный доступ»).
-- Ilova belgisida kiçik «by işax» yozuvi.
-  На значке приложения маленькая надпись «by işax».
+- Yoziş paytidagi qotişlar tuzatildi: klaviatura har harfdan keyin özini qayta ölçamaydi, ilova javoblari yozişni toxtatmaydi, tebraniş tezroq.
+  Исправлены подвисания при наборе: клавиатура больше не пересчитывает свой размер после каждой буквы, ответы приложения не тормозят набор, вибрация быстрее.
+- Ekran çetidagi tugmalar (a, q, p, l) darhol bosiladi.
+  Клавиши у края экрана (a, q, p, l) нажимаются сразу.
+- Sozlamalarda yangi «Tezlik tekşiruvi»: keçikişlar millisekundlarda.
+  В настройках новая «Проверка скорости»: задержки в миллисекундах.
