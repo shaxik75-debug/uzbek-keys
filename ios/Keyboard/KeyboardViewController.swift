@@ -11,7 +11,7 @@ import AVFoundation
 /// Apple-like behaviour: key popups, fast typing with several fingers, long-press alternates,
 /// double space = ". ", hold space and slide to move the cursor, hold 123 and slide to a symbol.
 
-// MARK: - Settings (kept inside the keyboard; changed with the ⚙ button)
+// MARK: - Settings (shared with the app through an App Group when possible; otherwise kept inside the keyboard)
 
 final class KeyPrefs {
     static let langIds = ["YA", "OZ", "UZ", "RU", "EN"]
@@ -28,7 +28,9 @@ final class KeyPrefs {
 
     static func index(_ id: String) -> Int { langIds.firstIndex(of: id) ?? 0 }
 
-    private let d = UserDefaults.standard
+    /// Where the settings live: the store shared with the app, or the keyboard's own (chosen by the keyboard).
+    static var store: UserDefaults = .standard
+    private var d: UserDefaults { KeyPrefs.store }
 
     private func bool(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) as? Bool ?? def }
     private func int(_ k: String, _ def: Int) -> Int { d.object(forKey: k) as? Int ?? def }
@@ -594,6 +596,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        chooseStore()
         view.backgroundColor = .clear
         loadSettings()
 
@@ -635,6 +638,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         beforeCache = nil
+        chooseStore()
         loadSettings()
         lastOriginal = nil
         lastReplacement = nil
@@ -655,6 +659,50 @@ final class KeyboardViewController: UIInputViewController {
         buildKeys()
         updateAutoShift()
         updateSuggestions()
+        // "Paint keys" pressed in the app: start painting right away.
+        if sharedSettings, let d = SharedStore.shared, d.bool(forKey: "paintNext") {
+            d.set(false, forKey: "paintNext")
+            if colorMode == 3 { startPainting() }
+        }
+    }
+
+    /// True when the settings come from the app (App Group available and Full Access on).
+    private var sharedSettings = false
+
+    private func chooseStore() {
+        guard hasFullAccess, let d = SharedStore.shared else {
+            KeyPrefs.store = .standard
+            sharedSettings = false
+            return
+        }
+        SharedStore.migrate(from: .standard)
+        KeyPrefs.store = d
+        sharedSettings = true
+        d.set(Date().timeIntervalSince1970, forKey: "kbSeen")
+        // "Clear word memory" pressed in the app.
+        let clear = d.double(forKey: "memClear")
+        if clear > UserDefaults.standard.double(forKey: "memClearDone") {
+            memory.clear()
+            UserDefaults.standard.set(clear, forKey: "memClearDone")
+        }
+    }
+
+    /// Opens the Uzbek Keys app (its settings) from the keyboard. Calls done(false) if that is not possible.
+    private func openContainingApp(_ url: URL, done: @escaping (Bool) -> Void) {
+        let sel = NSSelectorFromString("openURL:options:completionHandler:")
+        var r: UIResponder? = self
+        while let cur = r {
+            if let appClass = NSClassFromString("UIApplication"), cur.isKind(of: appClass), cur.responds(to: sel) {
+                typealias OpenFn = @convention(c) (AnyObject, Selector, NSURL, NSDictionary,
+                                                   @convention(block) (Bool) -> Void) -> Void
+                let fn = unsafeBitCast(cur.method(for: sel), to: OpenFn.self)
+                let block: @convention(block) (Bool) -> Void = { ok in DispatchQueue.main.async { done(ok) } }
+                fn(cur, sel, url as NSURL, NSDictionary(), block)
+                return
+            }
+            r = cur.next
+        }
+        done(false)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -1301,7 +1349,20 @@ final class KeyboardViewController: UIInputViewController {
         return b
     }
 
+    /// ⚙: the settings open full screen in the app; if that is not possible, inside the keyboard.
     @objc private func openSettings() {
+        guard sharedSettings, let url = URL(string: "uzbekkeys://settings") else {
+            showKeyboardSettings()
+            return
+        }
+        clickFeedback()
+        hidePopup()
+        openContainingApp(url) { [weak self] ok in
+            if !ok { self?.showKeyboardSettings() }
+        }
+    }
+
+    private func showKeyboardSettings() {
         clickFeedback()
         hidePopup()
         settingsView.backgroundColor = .systemGroupedBackground
