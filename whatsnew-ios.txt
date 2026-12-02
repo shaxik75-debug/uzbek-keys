@@ -1,6 +1,6 @@
-- Klaviatura tezroq işlaydi: tugmalar kechikmasdan bosiladi (ayniqsa çetdagi va pastki tugmalar).
-  Клавиатура работает быстрее: нажатия без задержки (особенно крайние и нижние клавиши).
-- Ölçami Apple klaviaturasidek: biroz pastroq.
-  Размер как у клавиатуры Apple: чуть ниже, чем было.
-- Takliflar paneli silliq yangilanadi, söz xotirasi yozişni sekinlaştirmaydi.
-  Подсказки обновляются плавно, память слов не тормозит набор.
+- Tugmalar barmoq tegishi bilan yoziladi — kechikiş yöq, xuddi Apple klaviaturasidek tez.
+  Буквы печатаются в момент касания — без задержки, как на клавиатуре Apple.
+- Shift va takliflar endi yozişni sekinlaştirmaydi (takliflar fonda qidiriladi).
+  Shift и подсказки больше не тормозят набор (подсказки ищутся в фоне).
+- L harfi yonidagi ' tugmasi olib taşlandi (o' va g' uçun: o yoki g ni bosib turing, yoki 123 dagi ').
+  Убрана клавиша ' рядом с L (для o' и g': удерживайте o или g, или ' на панели 123).
