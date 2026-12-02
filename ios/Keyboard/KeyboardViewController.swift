@@ -23,8 +23,8 @@ final class KeyPrefs {
                                   0xFFD93D, 0x6BCB77, 0x4ECDC4, 0x4D96FF, 0x9B5DE5, 0xF15BB5, 0xA47148]
     static let weights: [UIFont.Weight] = [.light, .regular, .medium, .bold]
 
-    /// Keyboards offered in this version (Russian and English were removed).
-    static let available = ["YA", "OZ", "UZ"]
+    /// Keyboards offered in this version: the three Uzbek ones and Russian (English was removed).
+    static let available = ["YA", "OZ", "UZ", "RU"]
 
     static func index(_ id: String) -> Int { langIds.firstIndex(of: id) ?? 0 }
 
@@ -79,6 +79,10 @@ final class KeyPrefs {
     var oneColor: Int { get { int("one", 0x4D96FF) } set { d.set(newValue, forKey: "one") } }
     var oneSpecial: Int { get { int("oneSp", 0x3A3A3C) } set { d.set(newValue, forKey: "oneSp") } }
     var brush: Int { get { int("brush", 0xFF6B6B) } set { d.set(newValue, forKey: "brush") } }
+    /// Language of the settings: 0 Uzbek, 1 Russian, 2 English.
+    var ui: Int { get { clamp(int("ui", 1), 0, 2) } set { d.set(newValue, forKey: "ui") } }
+    /// Key transparency, 0...90 %.
+    var transparency: Int { get { clamp(int("transp", 0), 0, 90) } set { d.set(newValue, forKey: "transp") } }
     var custom: [String: Int] {
         get { d.dictionary(forKey: "custom") as? [String: Int] ?? [:] }
         set { d.set(newValue, forKey: "custom") }
@@ -368,6 +372,17 @@ final class KeyboardViewController: UIInputViewController {
         ["_", "\\", "|", "~", "<", ">", "€", "£", "₽", "•"],
         [".", ",", "?", "!", "'"]
     ]
+    // Russian symbols as on the Apple keyboard: ₽ in the first layer, $ in the second.
+    private let symbolsRowsRu: [[String]] = [
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+        ["-", "/", ":", ";", "(", ")", "₽", "&", "@", "\""],
+        [".", ",", "?", "!", "'"]
+    ]
+    private let symbols2RowsRu: [[String]] = [
+        ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="],
+        ["_", "\\", "|", "~", "<", ">", "$", "€", "£", "•"],
+        [".", ",", "?", "!", "'"]
+    ]
     private let latPhrases = [("aa", "Assalomu Alaykum"), ("vv", "Va Alaykum Assalom"), ("rr", "Rahmat")]
     private let cyrPhrases = [("аа", "Ассалому алайкум"), ("вв", "Ва алайкум ассалом"), ("рр", "Раҳмат")]
     private let alternatesByLang: [String: [String: String]] = [
@@ -400,6 +415,7 @@ final class KeyboardViewController: UIInputViewController {
     private var weightIdx = 1
     private var themeMode = 0
     private var volume = 40
+    private var transparency = 0
     private var colorMode = 0
     private var oneColor = 0x4D96FF
     private var oneSpecial = 0x3A3A3C
@@ -533,6 +549,7 @@ final class KeyboardViewController: UIInputViewController {
         weightIdx = prefs.weight
         themeMode = prefs.theme
         volume = prefs.volume
+        transparency = prefs.transparency
         colorMode = prefs.colorMode
         oneColor = prefs.oneColor
         oneSpecial = prefs.oneSpecial
@@ -1162,11 +1179,34 @@ final class KeyboardViewController: UIInputViewController {
         view.setNeedsLayout()
     }
 
+    /// Text in the language chosen at the top of the settings.
+    private func t(_ uz: String, _ ru: String, _ en: String) -> String {
+        switch prefs.ui {
+        case 0: return uz
+        case 2: return en
+        default: return ru
+        }
+    }
+
     private func buildSettingsContent() {
         for v in settingsStack.arrangedSubviews { v.removeFromSuperview() }
         let p = prefs
+        settingsTitle.text = t("Sozlamalar", "Настройки", "Settings")
+        settingsDone.setTitle(t("Tayyor", "Готово", "Done"), for: .normal)
+        paintLabel.text = t("Tugmalarga bosing — böyaladi", "Нажимайте на клавиши — они окрасятся", "Tap keys to paint them")
+        paintDone.setTitle(t("Tayyor", "Готово", "Done"), for: .normal)
 
-        settingsStack.addArrangedSubview(sectionLabel("KLAVIATURALAR / КЛАВИАТУРЫ"))
+        // Language of the settings: Özb / Рус / Eng.
+        let langSeg = UISegmentedControl(items: ["Özb", "Рус", "Eng"])
+        langSeg.selectedSegmentIndex = p.ui
+        langSeg.addAction(UIAction { [weak self, weak langSeg] _ in
+            guard let self = self, let s = langSeg else { return }
+            self.prefs.ui = s.selectedSegmentIndex
+            self.buildSettingsContent()
+        }, for: .valueChanged)
+        settingsStack.addArrangedSubview(langSeg)
+
+        settingsStack.addArrangedSubview(sectionLabel(t("KLAVIATURALAR", "КЛАВИАТУРЫ", "KEYBOARDS")))
         for (i, id) in KeyPrefs.langIds.enumerated() where KeyPrefs.available.contains(id) {
             let title = KeyPrefs.flags[i] + "  " + KeyPrefs.names[i] + "  (" + KeyPrefs.descs[i] + ")"
             settingsStack.addArrangedSubview(switchRow(title, p.enabledLangs.contains(id)) { [weak self] s in
@@ -1175,24 +1215,29 @@ final class KeyboardViewController: UIInputViewController {
                     self.settingsMessage.text = nil
                 } else {
                     s.setOn(true, animated: true)
-                    self.settingsMessage.text = "Hech bölmasa bitta klaviatura kerak / Нужна хотя бы одна клавиатура"
+                    self.settingsMessage.text = self.t("Hech bölmasa bitta klaviatura kerak",
+                                                       "Нужна хотя бы одна клавиатура",
+                                                       "At least one keyboard is needed")
                 }
                 self.loadSettings()
             })
         }
         settingsStack.addArrangedSubview(settingsMessage)
 
-        settingsStack.addArrangedSubview(sectionLabel("YOZIŞ / ВВОД"))
-        settingsStack.addArrangedSubview(switchRow("Harflarni almaştiriş / Замена букв (o' → ö, sh → ş)", p.replace) { [weak self] s in
+        settingsStack.addArrangedSubview(sectionLabel(t("YOZIŞ", "ВВОД", "TYPING")))
+        settingsStack.addArrangedSubview(switchRow(t("Harflarni almaştiriş (o' → ö, sh → ş)", "Замена букв (o' → ö, sh → ş)",
+                                                     "Replace letters (o' → ö, sh → ş)"), p.replace) { [weak self] s in
             self?.prefs.replace = s.isOn
         })
-        settingsStack.addArrangedSubview(switchRow("Tezkor iboralar / Быстрые фразы (aa, Aa, AA → Assalomu Alaykum; vv; rr)", p.phrases) { [weak self] s in
+        settingsStack.addArrangedSubview(switchRow(t("Tezkor iboralar", "Быстрые фразы", "Quick phrases")
+                                                   + " (aa, Aa, AA → Assalomu Alaykum; vv; rr)", p.phrases) { [weak self] s in
             self?.prefs.phrases = s.isOn
         })
-        settingsStack.addArrangedSubview(switchRow("Söz takliflari / Подсказки слов", p.suggest) { [weak self] s in
+        settingsStack.addArrangedSubview(switchRow(t("Söz takliflari", "Подсказки слов", "Word suggestions"), p.suggest) { [weak self] s in
             self?.prefs.suggest = s.isOn
         })
-        let volLabel = sectionLabel("Ovoz balandligi / Громкость: \(p.volume)%")
+        let volTitle = t("Ovoz balandligi", "Громкость звука клавиш", "Key click volume")
+        let volLabel = sectionLabel(volTitle + ": \(p.volume)%")
         settingsStack.addArrangedSubview(volLabel)
         let slider = UISlider()
         slider.minimumValue = 0
@@ -1201,39 +1246,67 @@ final class KeyboardViewController: UIInputViewController {
         slider.addAction(UIAction { [weak self, weak slider, weak volLabel] _ in
             guard let self = self, let slider = slider else { return }
             let v = Int(slider.value.rounded())
-            volLabel?.text = "Ovoz balandligi / Громкость: \(v)%"
+            volLabel?.text = volTitle + ": \(v)%"
             self.prefs.volume = v
             self.volume = v
         }, for: .valueChanged)
         slider.addAction(UIAction { [weak self] _ in self?.clickFeedback() }, for: [.touchUpInside, .touchUpOutside])
         settingsStack.addArrangedSubview(slider)
-        settingsStack.addArrangedSubview(switchRow("Tebraniş / Вибрация при нажатии", p.haptic) { [weak self] s in
+        settingsStack.addArrangedSubview(switchRow(t("Tebraniş", "Вибрация при нажатии", "Vibration on key press"), p.haptic) { [weak self] s in
             self?.prefs.haptic = s.isOn
             self?.hapticOn = s.isOn
         })
         if !hasFullAccess {
-            settingsStack.addArrangedSubview(sectionLabel("Ovoz va tebraniş uçun: Sozlamalar → Klaviatura → Uzbek Keys → «Töliq ruxsat».\nДля звука и вибрации включите «Полный доступ»."))
+            settingsStack.addArrangedSubview(sectionLabel(t(
+                "Ovoz va tebraniş uçun: Sozlamalar → Klaviatura → Uzbek Keys → «Töliq ruxsat».",
+                "Для звука и вибрации: Настройки → Клавиатура → Uzbek Keys → «Полный доступ».",
+                "For sound and vibration: Settings → Keyboard → Uzbek Keys → «Allow Full Access».")))
         }
-        settingsStack.addArrangedSubview(buttonRow("Söz xotirasini tozalaş / Очистить память слов") { [weak self] in
-            self?.memory.clear()
-            self?.settingsMessage.text = "Tozalandi / Очищено"
+        settingsStack.addArrangedSubview(buttonRow(t("Söz xotirasini tozalaş", "Очистить память слов", "Clear word memory")) { [weak self] in
+            guard let self = self else { return }
+            self.memory.clear()
+            self.settingsMessage.text = self.t("Tozalandi", "Очищено", "Cleared")
         })
 
-        settingsStack.addArrangedSubview(sectionLabel("KÖRINIŞI / ВНЕШНИЙ ВИД"))
-        settingsStack.addArrangedSubview(segRow("Tugmalar rangi / Цвет клавиш", ["Apple", "Один", "Радуга", "Каждая"], p.colorMode) { [weak self] i in
+        settingsStack.addArrangedSubview(sectionLabel(t("KÖRINIŞI", "ВНЕШНИЙ ВИД", "LOOK")))
+        settingsStack.addArrangedSubview(segRow(t("Tugmalar rangi", "Цвет клавиш", "Key colour"),
+                                                ["Apple", t("Bir rang", "Один", "One"), t("Kamalak", "Радуга", "Rainbow"),
+                                                 t("Har biri", "Каждая", "Each")], p.colorMode) { [weak self] i in
             self?.prefs.colorMode = i
             self?.loadSettings()
             self?.rebuildColorStack()
         })
         settingsStack.addArrangedSubview(colorStack)
         rebuildColorStack()
-        settingsStack.addArrangedSubview(segRow("Şakli / Форма", ["Apple", "Скруглённые", "Круглые"], p.shape) { [weak self] i in
+        let trTitle = t("Tugmalar şaffofligi", "Прозрачность клавиш", "Key transparency")
+        let trLabel = sectionLabel(trTitle + ": \(p.transparency)%")
+        settingsStack.addArrangedSubview(trLabel)
+        let tr = UISlider()
+        tr.minimumValue = 0
+        tr.maximumValue = 90
+        tr.value = Float(p.transparency)
+        tr.addAction(UIAction { [weak self, weak tr, weak trLabel] _ in
+            guard let self = self, let tr = tr else { return }
+            let v = Int(tr.value.rounded())
+            trLabel?.text = trTitle + ": \(v)%"
+            self.prefs.transparency = v
+        }, for: .valueChanged)
+        settingsStack.addArrangedSubview(tr)
+        settingsStack.addArrangedSubview(segRow(t("Şakli", "Форма", "Shape"),
+                                                ["Apple", t("Yumaloq", "Скруглённые", "Rounded"), t("Dumaloq", "Круглые", "Round")],
+                                                p.shape) { [weak self] i in
             self?.prefs.shape = i
         })
-        settingsStack.addArrangedSubview(segRow("Qalinligi / Жирность", ["Тонкий", "Обычный", "Средний", "Жирный"], p.weight) { [weak self] i in
+        settingsStack.addArrangedSubview(segRow(t("Qalinligi", "Жирность", "Weight"),
+                                                [t("Ingiçka", "Тонкий", "Light"), t("Oddiy", "Обычный", "Regular"),
+                                                 t("Örta", "Средний", "Medium"), t("Qalin", "Жирный", "Bold")],
+                                                p.weight) { [weak self] i in
             self?.prefs.weight = i
         })
-        settingsStack.addArrangedSubview(segRow("Mavzu / Тема", ["Как в телефоне", "Светлая", "Тёмная"], p.theme) { [weak self] i in
+        settingsStack.addArrangedSubview(segRow(t("Mavzu", "Тема", "Theme"),
+                                                [t("Telefondagidek", "Как в телефоне", "Like the phone"),
+                                                 t("Yoruğ", "Светлая", "Light"), t("Qoronği", "Тёмная", "Dark")],
+                                                p.theme) { [weak self] i in
             self?.prefs.theme = i
         })
         let footer = sectionLabel("Uzbek Keys · by işax")
@@ -1246,28 +1319,31 @@ final class KeyboardViewController: UIInputViewController {
         let p = prefs
         switch p.colorMode {
         case 1:
-            colorStack.addArrangedSubview(sectionLabel("Harflar / Буквы"))
+            colorStack.addArrangedSubview(sectionLabel(t("Harflar", "Буквы", "Letters")))
             colorStack.addArrangedSubview(swatchRow(p.oneColor) { [weak self] c in
                 self?.prefs.oneColor = c
                 self?.rebuildColorStack()
             })
-            colorStack.addArrangedSubview(sectionLabel("Xizmat tugmalari / Служебные клавиши (⇧ ⌫ 123 ↵)"))
+            colorStack.addArrangedSubview(sectionLabel(t("Xizmat tugmalari (⇧ ⌫ 123 ↵)", "Служебные клавиши (⇧ ⌫ 123 ↵)",
+                                                         "Function keys (⇧ ⌫ 123 ↵)")))
             colorStack.addArrangedSubview(swatchRow(p.oneSpecial) { [weak self] c in
                 self?.prefs.oneSpecial = c
                 self?.rebuildColorStack()
             })
         case 3:
-            colorStack.addArrangedSubview(sectionLabel("Rangni tanlang, keyin «Böyaş» / Выберите цвет, затем «Красить»"))
+            colorStack.addArrangedSubview(sectionLabel(t("Rangni tanlang, keyin «Böyaş»", "Выберите цвет, затем «Красить»",
+                                                         "Pick a colour, then «Paint»")))
             colorStack.addArrangedSubview(swatchRow(p.brush) { [weak self] c in
                 self?.prefs.brush = c
                 self?.rebuildColorStack()
             })
-            colorStack.addArrangedSubview(buttonRow("🖌 Böyaş / Красить клавиши") { [weak self] in
+            colorStack.addArrangedSubview(buttonRow("🖌 " + t("Böyaş", "Красить клавиши", "Paint keys")) { [weak self] in
                 self?.startPainting()
             })
-            colorStack.addArrangedSubview(buttonRow("Ranglarni tiklaş / Сбросить цвета") { [weak self] in
-                self?.prefs.custom = [:]
-                self?.settingsMessage.text = "Tiklandi / Сброшено"
+            colorStack.addArrangedSubview(buttonRow(t("Ranglarni tiklaş", "Сбросить цвета", "Reset colours")) { [weak self] in
+                guard let self = self else { return }
+                self.prefs.custom = [:]
+                self.settingsMessage.text = self.t("Tiklandi", "Сброшено", "Reset")
             })
         default:
             break
@@ -1291,7 +1367,8 @@ final class KeyboardViewController: UIInputViewController {
         var rs: [[String]]
         switch mode {
         case .symbols, .symbols2:
-            let src = mode == .symbols ? symbolsRows : symbols2Rows
+            let ru = lang == "RU"
+            let src = mode == .symbols ? (ru ? symbolsRowsRu : symbolsRows) : (ru ? symbols2RowsRu : symbols2Rows)
             rs = [src[0], src[1], [mode == .symbols ? "SYM2" : "SYM1"] + src[2] + ["DEL"]]
         default:
             let src = letterRows
@@ -1555,7 +1632,7 @@ final class KeyboardViewController: UIInputViewController {
                 let to = r.trimmingCharacters(in: .whitespacesAndNewlines)
                 k.label.text = "\(from) → \(to)"
             } else {
-                k.label.text = KeyPrefs.names[KeyPrefs.index(lang)]
+                k.label.text = lang == "RU" ? "Пробел" : KeyPrefs.names[KeyPrefs.index(lang)]
             }
         case "RET":
             styleReturn(k, apple: apple, fg: fg)
@@ -1567,6 +1644,12 @@ final class KeyboardViewController: UIInputViewController {
             k.label.adjustsFontSizeToFitWidth = false
             k.label.text = upper ? id.uppercased() : id
             k.label.font = letterFont(mode == .letters ? 23.5 : 22, weight)    // same size as the Apple keyboard
+        }
+        if transparency > 0 {
+            let a = CGFloat(100 - transparency) / 100
+            k.baseColor = k.baseColor.withAlphaComponent(a)
+            k.pressedColor = k.pressedColor.withAlphaComponent(min(1, a + 0.25))
+            k.layer.shadowOpacity = 0
         }
     }
 
