@@ -1,4 +1,6 @@
-- Sozlamalar (⚙) endi butun ekranda oçiladi.
-  Настройки (⚙) теперь открываются на весь экран.
+- ⚙ endi sozlamalarni Uzbek Keys ilovasida butun ekranda oçadi (klaviaturada «Töliq ruxsat» yoqilgan bölişi kerak).
+  ⚙ теперь открывает настройки на весь экран в приложении Uzbek Keys (у клавиатуры должен быть включён «Полный доступ»).
+- Ilovada yangi «Klaviatura sozlamalari» tugmasi.
+  В приложении новая кнопка «Настройки клавиатуры».
 - Ilova belgisida kiçik «by işax» yozuvi.
   На значке приложения маленькая надпись «by işax».
