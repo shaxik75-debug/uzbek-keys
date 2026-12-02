@@ -62,6 +62,17 @@ public class UzbekIME extends InputMethodService {
             {"_", "\\", "|", "~", "<", ">", "€", "£", "₽", "•"},
             {".", ",", "?", "!", "'"}
     };
+    // Russian symbols as on the Apple keyboard: ₽ in the first layer, $ in the second.
+    private static final String[][] SYMBOLS_RU = {
+            {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"},
+            {"-", "/", ":", ";", "(", ")", "₽", "&", "@", "\""},
+            {".", ",", "?", "!", "'"}
+    };
+    private static final String[][] SYMBOLS2_RU = {
+            {"[", "]", "{", "}", "#", "%", "^", "*", "+", "="},
+            {"_", "\\", "|", "~", "<", ">", "$", "€", "£", "•"},
+            {".", ",", "?", "!", "'"}
+    };
     private static final String[][] LAT_PHRASES = {
             {"aa", "Assalomu Alaykum"}, {"vv", "Va Alaykum Assalom"}, {"rr", "Rahmat"}
     };
@@ -121,6 +132,7 @@ public class UzbekIME extends InputMethodService {
     private int heightIdx = 1;
     private int themeMode = 0;
     private int volume = 40;
+    private int transparency = 0;
     private int cmode = KeyPrefs.COLOR_APPLE;
     private int oneColor = KEY_LIGHT;
     private int oneSp = KEY_LIGHT;
@@ -175,7 +187,7 @@ public class UzbekIME extends InputMethodService {
             new SharedPreferences.OnSharedPreferenceChangeListener() {
                 @Override
                 public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
-                    if (key == null || key.equals("recent") || key.equals("remote") || key.equals("lastCheck")) return;
+                    if (key == null || key.equals("recent") || key.equals("ui") || key.equals("remote") || key.equals("lastCheck")) return;
                     if (key.equals("memClear")) {
                         memory.clearCache();
                         suggestions = new ArrayList<>();
@@ -219,6 +231,7 @@ public class UzbekIME extends InputMethodService {
         heightIdx = kp.height();
         themeMode = kp.theme();
         volume = kp.volume();
+        transparency = kp.transparency();
         cmode = kp.colorMode();
         oneColor = kp.oneColor();
         oneSp = kp.oneSpecial();
@@ -442,7 +455,8 @@ public class UzbekIME extends InputMethodService {
                 r3.add(new Key("DEL"));
                 rows.add(r3);
             } else {
-                String[][] src = mode == 1 ? SYMBOLS : SYMBOLS2;
+                boolean ru = lang.equals("RU");
+                String[][] src = mode == 1 ? (ru ? SYMBOLS_RU : SYMBOLS) : (ru ? SYMBOLS2_RU : SYMBOLS2);
                 rows.add(keysOf(src[0]));
                 rows.add(keysOf(src[1]));
                 List<Key> r3 = new ArrayList<>();
@@ -522,6 +536,8 @@ public class UzbekIME extends InputMethodService {
         if (lastReplacement != null && lastOriginal != null) {
             return lastOriginal.trim() + " → " + lastReplacement.trim();
         }
+        if (lang.equals("RU")) return "Пробел";
+        if (lang.equals("EN")) return "space";
         return KeyPrefs.LANG_NAMES[KeyPrefs.langIndex(lang)];
     }
 
@@ -868,6 +884,10 @@ public class UzbekIME extends InputMethodService {
                 fg = Color.WHITE;
             } else if (k.pressed) {
                 bg = apple ? (dark ? PRESSED_DARK : PRESSED_LIGHT) : KeyPrefs.darker(bg, 0.8f);
+            }
+            if (transparency > 0) {
+                int a = Math.round(255f * (100 - transparency) / 100f);
+                bg = (bg & 0x00FFFFFF) | (a << 24);
             }
             keyPaint.setColor(bg);
             float rad = shapeIdx == 2 ? Math.min(k.r.width(), k.r.height()) / 2f : dp(shapeIdx == 1 ? 13 : 8.5f);
