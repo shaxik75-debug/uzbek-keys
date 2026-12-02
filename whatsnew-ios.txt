@@ -1,6 +1,8 @@
+- Sozlamalar animatsiyasi: yorqin ramka va uçqunlar, qatorlar kök tölqin bilan paydo böladi.
+  Анимация настроек: светящаяся рамка с искорками, строки появляются синей волной.
 - 🇷🇺 Ruscha klaviatura qaytdi — Apple kabi: belgilarda ₽, probelda «Пробел», е → ё va ь → ъ bosib turilganda.
   Вернулась русская клавиатура — как у Apple: ₽ в знаках, «Пробел» на пробеле, ё и ъ долгим нажатием на е и ь.
 - Yangi sozlama: tugmalar şaffofligi.
   Новая настройка: прозрачность клавиш.
-- Sozlamalar tili: tepada Özb / Рус / Eng.
-  Язык настроек: вверху Özb / Рус / Eng.
+- Sozlamalar tili: tepada Özb / Рус / Eng. Uzun yozuvli qatorlarda tugmaçalar tekis turadi.
+  Язык настроек: вверху Özb / Рус / Eng. Переключатели в длинных строках стоят ровно.
