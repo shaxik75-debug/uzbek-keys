@@ -1540,7 +1540,7 @@ final class KeyboardViewController: UIInputViewController {
             let upper = mode == .letters && shift > 0
             k.label.adjustsFontSizeToFitWidth = false
             k.label.text = upper ? id.uppercased() : id
-            k.label.font = letterFont(mode == .letters ? 26 : 24, weight)
+            k.label.font = letterFont(mode == .letters ? 23.5 : 22, weight)    // same size as the Apple keyboard
         }
     }
 
