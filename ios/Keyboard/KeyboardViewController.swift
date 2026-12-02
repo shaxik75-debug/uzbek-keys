@@ -1208,7 +1208,7 @@ final class KeyboardViewController: UIInputViewController {
     private func layoutSettings() {
         let W = settingsView.bounds.width
         let H = settingsView.bounds.height
-        settingsTitle.frame = CGRect(x: 14, y: 8, width: W - 170, height: 36)
+        settingsTitle.frame = CGRect(x: 110, y: 8, width: max(0, W - 220), height: 36)
         settingsDone.frame = CGRect(x: W - 154, y: 8, width: 146, height: 36)
         settingsScroll.frame = CGRect(x: 0, y: 48, width: W, height: max(0, H - 48))
         layoutGlow()
@@ -1304,7 +1304,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func openSettings() {
         clickFeedback()
         hidePopup()
-        settingsView.backgroundColor = isDark ? UIColor(white: 0.12, alpha: 1) : UIColor(red: 0.95, green: 0.95, blue: 0.97, alpha: 1)
+        settingsView.backgroundColor = .systemGroupedBackground
         settingsView.overrideUserInterfaceStyle = isDark ? .dark : .light
         settingsTitle.textColor = textColor
         settingsMessage.text = nil
@@ -1355,11 +1355,215 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    // MARK: iPhone-style settings: grouped rounded cards, coloured icons, switches, thin separators
+
+    private func iconView(_ symbolName: String, _ color: UIColor) -> UIView {
+        let box = UIView()
+        box.backgroundColor = color
+        box.layer.cornerRadius = 7
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.widthAnchor.constraint(equalToConstant: 29).isActive = true
+        box.heightAnchor.constraint(equalToConstant: 29).isActive = true
+        let iv = UIImageView(image: UIImage(systemName: symbolName,
+                                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
+        iv.tintColor = .white
+        iv.contentMode = .center
+        iv.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(iv)
+        NSLayoutConstraint.activate([
+            iv.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            iv.centerYAnchor.constraint(equalTo: box.centerYAnchor)
+        ])
+        return box
+    }
+
+    private func flagIcon(_ flag: String) -> UIView {
+        let l = UILabel()
+        l.text = flag
+        l.font = .systemFont(ofSize: 24)
+        l.textAlignment = .center
+        l.translatesAutoresizingMaskIntoConstraints = false
+        l.widthAnchor.constraint(equalToConstant: 29).isActive = true
+        return l
+    }
+
+    private func footnote(_ text: String) -> UILabel {
+        let l = UILabel()
+        l.text = text
+        l.font = .systemFont(ofSize: 13)
+        l.textColor = .secondaryLabel
+        l.numberOfLines = 0
+        return l
+    }
+
+    private func padded(_ v: UIView) -> UIView {
+        let s = UIStackView(arrangedSubviews: [v])
+        s.isLayoutMarginsRelativeArrangement = true
+        s.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+        return s
+    }
+
+    /// One row: icon, title (and subtitle), and a control on the right.
+    private func cellRow(_ icon: UIView?, _ title: String, _ subtitle: String? = nil, _ accessory: UIView? = nil) -> UIStackView {
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.alignment = .center
+        row.spacing = 12
+        row.isLayoutMarginsRelativeArrangement = true
+        row.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 46).isActive = true
+        if let icon = icon { row.addArrangedSubview(icon) }
+        let texts = UIStackView()
+        texts.axis = .vertical
+        texts.spacing = 1
+        let l = UILabel()
+        l.text = title
+        l.font = .systemFont(ofSize: 17)
+        l.textColor = .label
+        l.numberOfLines = 0
+        l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        l.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        texts.addArrangedSubview(l)
+        if let sub = subtitle {
+            let s = footnote(sub)
+            s.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            texts.addArrangedSubview(s)
+        }
+        row.addArrangedSubview(texts)
+        if let a = accessory {
+            a.setContentHuggingPriority(.required, for: .horizontal)
+            a.setContentCompressionResistancePriority(.required, for: .horizontal)
+            row.addArrangedSubview(a)
+        }
+        return row
+    }
+
+    private func switchCell(_ icon: UIView?, _ title: String, _ subtitle: String?, _ on: Bool,
+                            _ action: @escaping (UISwitch) -> Void) -> UIView {
+        let s = UISwitch()
+        s.isOn = on
+        s.addAction(UIAction { [weak s] _ in
+            if let s = s { action(s) }
+        }, for: .valueChanged)
+        return cellRow(icon, title, subtitle, s)
+    }
+
+    private func sliderCell(_ icon: UIView?, _ title: String, value: Int, max: Int,
+                            onEnd: (() -> Void)? = nil, _ action: @escaping (Int) -> Void) -> UIView {
+        let valueLabel = UILabel()
+        valueLabel.text = "\(value)%"
+        valueLabel.font = .systemFont(ofSize: 17)
+        valueLabel.textColor = .secondaryLabel
+        let top = cellRow(icon, title, nil, valueLabel)
+        let slider = UISlider()
+        slider.minimumValue = 0
+        slider.maximumValue = Float(max)
+        slider.value = Float(value)
+        slider.addAction(UIAction { [weak slider, weak valueLabel] _ in
+            guard let slider = slider else { return }
+            let v = Int(slider.value.rounded())
+            valueLabel?.text = "\(v)%"
+            action(v)
+        }, for: .valueChanged)
+        if let onEnd = onEnd {
+            slider.addAction(UIAction { _ in onEnd() }, for: [.touchUpInside, .touchUpOutside])
+        }
+        let box = UIStackView(arrangedSubviews: [slider])
+        box.isLayoutMarginsRelativeArrangement = true
+        box.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 10, right: 16)
+        let wrap = UIStackView(arrangedSubviews: [top, box])
+        wrap.axis = .vertical
+        return wrap
+    }
+
+    private func segCell(_ icon: UIView?, _ title: String, _ items: [String], _ sel: Int,
+                         _ action: @escaping (Int) -> Void) -> UIStackView {
+        let top = cellRow(icon, title)
+        let seg = UISegmentedControl(items: items)
+        seg.selectedSegmentIndex = sel
+        seg.addAction(UIAction { [weak seg] _ in
+            if let seg = seg { action(seg.selectedSegmentIndex) }
+        }, for: .valueChanged)
+        let box = UIStackView(arrangedSubviews: [seg])
+        box.isLayoutMarginsRelativeArrangement = true
+        box.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 12, right: 16)
+        let wrap = UIStackView(arrangedSubviews: [top, box])
+        wrap.axis = .vertical
+        return wrap
+    }
+
+    /// A tappable row (like «Clear» in iPhone Settings).
+    private func actionCell(_ icon: UIView?, _ title: String, color: UIColor, _ action: @escaping () -> Void) -> UIView {
+        let row = cellRow(icon, title)
+        if let texts = row.arrangedSubviews.first(where: { $0 is UIStackView }) as? UIStackView,
+           let l = texts.arrangedSubviews.first as? UILabel {
+            l.textColor = color
+        }
+        let b = UIButton(type: .system)
+        b.translatesAutoresizingMaskIntoConstraints = false
+        b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        row.addSubview(b)
+        NSLayoutConstraint.activate([
+            b.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            b.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            b.topAnchor.constraint(equalTo: row.topAnchor),
+            b.bottomAnchor.constraint(equalTo: row.bottomAnchor)
+        ])
+        return row
+    }
+
+    private func separatorLine() -> UIView {
+        let box = UIView()
+        let line = UIView()
+        line.backgroundColor = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(line)
+        NSLayoutConstraint.activate([
+            box.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
+            line.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 57),
+            line.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            line.topAnchor.constraint(equalTo: box.topAnchor),
+            line.bottomAnchor.constraint(equalTo: box.bottomAnchor)
+        ])
+        return box
+    }
+
+    /// A rounded group of rows with thin separators between them.
+    private func card(_ cells: [UIView]) -> UIView {
+        let v = UIStackView()
+        v.axis = .vertical
+        v.backgroundColor = .secondarySystemGroupedBackground
+        v.layer.cornerRadius = 12
+        v.layer.cornerCurve = .continuous
+        v.clipsToBounds = true
+        for (i, c) in cells.enumerated() {
+            if i > 0 { v.addArrangedSubview(separatorLine()) }
+            v.addArrangedSubview(c)
+        }
+        return v
+    }
+
+    private func section(_ header: String?, _ cells: [UIView], footer: UIView? = nil) -> UIView {
+        let s = UIStackView()
+        s.axis = .vertical
+        s.spacing = 7
+        if let h = header {
+            let l = footnote(h.uppercased())
+            s.addArrangedSubview(padded(l))
+        }
+        s.addArrangedSubview(card(cells))
+        if let f = footer { s.addArrangedSubview(f) }
+        return s
+    }
+
     private func buildSettingsContent() {
         for v in settingsStack.arrangedSubviews { v.removeFromSuperview() }
+        settingsStack.spacing = 24
         let p = prefs
         settingsTitle.text = t("Sozlamalar", "Настройки", "Settings")
+        settingsTitle.textAlignment = .center
         settingsDone.setTitle(t("Tayyor", "Готово", "Done"), for: .normal)
+        settingsDone.contentHorizontalAlignment = .trailing
         paintLabel.text = t("Tugmalarga bosing — böyaladi", "Нажимайте на клавиши — они окрасятся", "Tap keys to paint them")
         paintDone.setTitle(t("Tayyor", "Готово", "Done"), for: .normal)
 
@@ -1376,10 +1580,11 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .valueChanged)
         settingsStack.addArrangedSubview(langSeg)
 
-        settingsStack.addArrangedSubview(sectionLabel(t("KLAVIATURALAR", "КЛАВИАТУРЫ", "KEYBOARDS")))
+        // Keyboards
+        var keyboards: [UIView] = []
         for (i, id) in KeyPrefs.langIds.enumerated() where KeyPrefs.available.contains(id) {
-            let title = KeyPrefs.flags[i] + "  " + KeyPrefs.names[i] + "  (" + KeyPrefs.descs[i] + ")"
-            settingsStack.addArrangedSubview(switchRow(title, p.enabledLangs.contains(id)) { [weak self] s in
+            keyboards.append(switchCell(flagIcon(KeyPrefs.flags[i]), KeyPrefs.names[i], KeyPrefs.descs[i],
+                                        p.enabledLangs.contains(id)) { [weak self] s in
                 guard let self = self else { return }
                 if self.prefs.setLang(id, on: s.isOn) {
                     self.settingsMessage.text = nil
@@ -1392,94 +1597,89 @@ final class KeyboardViewController: UIInputViewController {
                 self.loadSettings()
             })
         }
-        settingsStack.addArrangedSubview(settingsMessage)
+        settingsMessage.text = nil
+        settingsStack.addArrangedSubview(section(t("Klaviaturalar", "Клавиатуры", "Keyboards"), keyboards,
+                                                 footer: padded(settingsMessage)))
 
-        settingsStack.addArrangedSubview(sectionLabel(t("YOZIŞ", "ВВОД", "TYPING")))
-        settingsStack.addArrangedSubview(switchRow(t("Harflarni almaştiriş (o' → ö, sh → ş)", "Замена букв (o' → ö, sh → ş)",
-                                                     "Replace letters (o' → ö, sh → ş)"), p.replace) { [weak self] s in
-            self?.prefs.replace = s.isOn
-        })
-        settingsStack.addArrangedSubview(switchRow(t("Tezkor iboralar", "Быстрые фразы", "Quick phrases")
-                                                   + " (aa, Aa, AA → Assalomu Alaykum; vv; rr)", p.phrases) { [weak self] s in
-            self?.prefs.phrases = s.isOn
-        })
-        settingsStack.addArrangedSubview(switchRow(t("Söz takliflari", "Подсказки слов", "Word suggestions"), p.suggest) { [weak self] s in
-            self?.prefs.suggest = s.isOn
-        })
-        let volTitle = t("Ovoz balandligi", "Громкость звука клавиш", "Key click volume")
-        let volLabel = sectionLabel(volTitle + ": \(p.volume)%")
-        settingsStack.addArrangedSubview(volLabel)
-        let slider = UISlider()
-        slider.minimumValue = 0
-        slider.maximumValue = 100
-        slider.value = Float(p.volume)
-        slider.addAction(UIAction { [weak self, weak slider, weak volLabel] _ in
-            guard let self = self, let slider = slider else { return }
-            let v = Int(slider.value.rounded())
-            volLabel?.text = volTitle + ": \(v)%"
-            self.prefs.volume = v
-            self.volume = v
-        }, for: .valueChanged)
-        slider.addAction(UIAction { [weak self] _ in self?.clickFeedback() }, for: [.touchUpInside, .touchUpOutside])
-        settingsStack.addArrangedSubview(slider)
-        settingsStack.addArrangedSubview(switchRow(t("Tebraniş", "Вибрация при нажатии", "Vibration on key press"), p.haptic) { [weak self] s in
+        // Typing
+        let typing: [UIView] = [
+            switchCell(iconView("character.cursor.ibeam", .systemGreen),
+                       t("Harflarni almaştiriş", "Замена букв", "Replace letters"), "o' → ö, g' → ğ, sh → ş, ch → ç",
+                       p.replace) { [weak self] s in self?.prefs.replace = s.isOn },
+            switchCell(iconView("text.bubble.fill", .systemOrange),
+                       t("Tezkor iboralar", "Быстрые фразы", "Quick phrases"), "aa, Aa, AA → Assalomu Alaykum · vv · rr",
+                       p.phrases) { [weak self] s in self?.prefs.phrases = s.isOn },
+            switchCell(iconView("lightbulb.fill", .systemYellow),
+                       t("Söz takliflari", "Подсказки слов", "Word suggestions"), nil,
+                       p.suggest) { [weak self] s in self?.prefs.suggest = s.isOn }
+        ]
+        settingsStack.addArrangedSubview(section(t("Yoziş", "Ввод", "Typing"), typing))
+
+        // Sound and vibration
+        let volCell = sliderCell(iconView("speaker.wave.2.fill", .systemPink),
+                                 t("Ovoz balandligi", "Громкость клавиш", "Click volume"),
+                                 value: p.volume, max: 100, onEnd: { [weak self] in self?.clickFeedback() }) { [weak self] v in
+            self?.prefs.volume = v
+            self?.volume = v
+        }
+        let hapticCell = switchCell(iconView("iphone.radiowaves.left.and.right", .systemPurple),
+                                    t("Tebraniş", "Вибрация при нажатии", "Vibration"), nil, p.haptic) { [weak self] s in
             self?.prefs.haptic = s.isOn
             self?.hapticOn = s.isOn
-        })
-        if !hasFullAccess {
-            settingsStack.addArrangedSubview(sectionLabel(t(
-                "Ovoz va tebraniş uçun: Sozlamalar → Klaviatura → Uzbek Keys → «Töliq ruxsat».",
-                "Для звука и вибрации: Настройки → Клавиатура → Uzbek Keys → «Полный доступ».",
-                "For sound and vibration: Settings → Keyboard → Uzbek Keys → «Allow Full Access».")))
         }
-        settingsStack.addArrangedSubview(buttonRow(t("Söz xotirasini tozalaş", "Очистить память слов", "Clear word memory")) { [weak self] in
-            guard let self = self else { return }
-            self.memory.clear()
-            self.settingsMessage.text = self.t("Tozalandi", "Очищено", "Cleared")
-        })
+        let soundFooter: UIView? = hasFullAccess ? nil : padded(footnote(t(
+            "Ovoz va tebraniş uçun: Sozlamalar → Klaviatura → Uzbek Keys → «Töliq ruxsat».",
+            "Для звука и вибрации: Настройки → Клавиатура → Uzbek Keys → «Полный доступ».",
+            "For sound and vibration: Settings → Keyboard → Uzbek Keys → «Allow Full Access».")))
+        settingsStack.addArrangedSubview(section(t("Ovoz va tebraniş", "Звук и вибрация", "Sound and vibration"),
+                                                 [volCell, hapticCell], footer: soundFooter))
 
-        settingsStack.addArrangedSubview(sectionLabel(t("KÖRINIŞI", "ВНЕШНИЙ ВИД", "LOOK")))
-        settingsStack.addArrangedSubview(segRow(t("Tugmalar rangi", "Цвет клавиш", "Key colour"),
-                                                ["Apple", t("Bir rang", "Один", "One"), t("Kamalak", "Радуга", "Rainbow"),
-                                                 t("Har biri", "Каждая", "Each")], p.colorMode) { [weak self] i in
+        // Look
+        let colorCell = segCell(iconView("paintpalette.fill", .systemBlue), t("Tugmalar rangi", "Цвет клавиш", "Key colour"),
+                                ["Apple", t("Bir rang", "Один", "One"), t("Kamalak", "Радуга", "Rainbow"),
+                                 t("Har biri", "Каждая", "Each")], p.colorMode) { [weak self] i in
             self?.prefs.colorMode = i
             self?.loadSettings()
             self?.rebuildColorStack()
-        })
-        settingsStack.addArrangedSubview(colorStack)
+        }
+        colorStack.isLayoutMarginsRelativeArrangement = true
+        colorStack.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 10, right: 16)
+        colorCell.addArrangedSubview(colorStack)
         rebuildColorStack()
-        let trTitle = t("Tugmalar şaffofligi", "Прозрачность клавиш", "Key transparency")
-        let trLabel = sectionLabel(trTitle + ": \(p.transparency)%")
-        settingsStack.addArrangedSubview(trLabel)
-        let tr = UISlider()
-        tr.minimumValue = 0
-        tr.maximumValue = 90
-        tr.value = Float(p.transparency)
-        tr.addAction(UIAction { [weak self, weak tr, weak trLabel] _ in
-            guard let self = self, let tr = tr else { return }
-            let v = Int(tr.value.rounded())
-            trLabel?.text = trTitle + ": \(v)%"
-            self.prefs.transparency = v
-        }, for: .valueChanged)
-        settingsStack.addArrangedSubview(tr)
-        settingsStack.addArrangedSubview(segRow(t("Şakli", "Форма", "Shape"),
-                                                ["Apple", t("Yumaloq", "Скруглённые", "Rounded"), t("Dumaloq", "Круглые", "Round")],
-                                                p.shape) { [weak self] i in
-            self?.prefs.shape = i
-        })
-        settingsStack.addArrangedSubview(segRow(t("Qalinligi", "Жирность", "Weight"),
-                                                [t("Ingiçka", "Тонкий", "Light"), t("Oddiy", "Обычный", "Regular"),
-                                                 t("Örta", "Средний", "Medium"), t("Qalin", "Жирный", "Bold")],
-                                                p.weight) { [weak self] i in
-            self?.prefs.weight = i
-        })
-        settingsStack.addArrangedSubview(segRow(t("Mavzu", "Тема", "Theme"),
-                                                [t("Telefondagidek", "Как в телефоне", "Like the phone"),
-                                                 t("Yoruğ", "Светлая", "Light"), t("Qoronği", "Тёмная", "Dark")],
-                                                p.theme) { [weak self] i in
-            self?.prefs.theme = i
-        })
-        let footer = sectionLabel("Uzbek Keys · by işax")
+        let trCell = sliderCell(iconView("circle.lefthalf.filled", .systemGray),
+                                t("Şaffoflik", "Прозрачность клавиш", "Key transparency"),
+                                value: p.transparency, max: 90) { [weak self] v in
+            self?.prefs.transparency = v
+        }
+        let shapeCell = segCell(iconView("square.on.circle", .systemTeal), t("Tugmalar şakli", "Форма клавиш", "Key shape"),
+                                ["Apple", t("Yumaloq", "Скруглённые", "Rounded"), t("Dumaloq", "Круглые", "Round")],
+                                p.shape) { [weak self] i in self?.prefs.shape = i }
+        let weightCell = segCell(iconView("bold", .systemBrown), t("Harflar qalinligi", "Жирность букв", "Letter weight"),
+                                 [t("Ingiçka", "Тонкий", "Light"), t("Oddiy", "Обычный", "Regular"),
+                                  t("Örta", "Средний", "Medium"), t("Qalin", "Жирный", "Bold")],
+                                 p.weight) { [weak self] i in self?.prefs.weight = i }
+        let themeCell = segCell(iconView("moon.fill", .systemIndigo), t("Mavzu", "Тема", "Theme"),
+                                [t("Telefondagidek", "Как в телефоне", "Like the phone"),
+                                 t("Yoruğ", "Светлая", "Light"), t("Qoronği", "Тёмная", "Dark")],
+                                p.theme) { [weak self] i in self?.prefs.theme = i }
+        settingsStack.addArrangedSubview(section(t("Körinişi", "Внешний вид", "Look"),
+                                                 [colorCell, trCell, shapeCell, weightCell, themeCell]))
+
+        // Word memory
+        let memNote = footnote(t("Klaviatura köp yozgan sözlaringizni eslab qoladi.",
+                                 "Клавиатура запоминает ваши частые слова для подсказок.",
+                                 "The keyboard remembers the words you type often for suggestions."))
+        let clearCell = actionCell(iconView("trash.fill", .systemRed),
+                                   t("Söz xotirasini tozalaş", "Очистить память слов", "Clear word memory"),
+                                   color: .systemRed) { [weak self, weak memNote] in
+            guard let self = self else { return }
+            self.memory.clear()
+            self.clickFeedback()
+            memNote?.text = self.t("Tozalandi.", "Очищено.", "Cleared.")
+        }
+        settingsStack.addArrangedSubview(section(nil, [clearCell], footer: padded(memNote)))
+
+        let footer = footnote("Uzbek Keys · by işax")
         footer.textAlignment = .center
         settingsStack.addArrangedSubview(footer)
     }
