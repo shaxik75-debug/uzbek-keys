@@ -53,10 +53,22 @@ jobs:
           cp -R ios/build/Release-iphoneos/UzbekKeys.app Payload/
           ls Payload/UzbekKeys.app/PlugIns
           ls Payload/UzbekKeys.app/whatsnew.txt
+          # Basic copy without the App Group: settings stay inside the keyboard (for a free Apple ID).
+          zip -qry UzbekKeys-basic.ipa Payload
+          # Main copy: the App Group is written into the signature, so the signing tool keeps it
+          # and the app's full-screen settings reach the keyboard.
+          for x in Payload/UzbekKeys.app/PlugIns/*.appex; do
+            codesign -f -s - --entitlements ios/Supporting/Keyboard.entitlements "$x"
+          done
+          codesign -f -s - --entitlements ios/Supporting/App.entitlements Payload/UzbekKeys.app
+          codesign -d --entitlements - Payload/UzbekKeys.app/PlugIns/*.appex
           zip -qry UzbekKeys.ipa Payload
           echo "${{ github.run_number }}" > ios-version.txt
           {
-            echo "iPhone keyboard (unsigned). Install UzbekKeys.ipa with Sideloadly using your Apple ID. Build ${{ github.run_number }}."
+            echo "iPhone keyboard. Build ${{ github.run_number }}."
+            echo
+            echo "UzbekKeys.ipa — install with Sideloadly using your paid Apple Developer account: the settings open full screen in the app."
+            echo "UzbekKeys-basic.ipa — for a free Apple ID: the settings stay inside the keyboard (⚙)."
             echo
             echo "Yangiliklar / Что нового:"
             echo
@@ -72,4 +84,5 @@ jobs:
           make_latest: 'false'
           files: |
             UzbekKeys.ipa
+            UzbekKeys-basic.ipa
             ios-version.txt
