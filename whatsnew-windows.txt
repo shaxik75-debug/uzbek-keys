@@ -1,6 +1,4 @@
-- Menyu endi rus tilida. Yangi «Настройки» oynasi: yorqin ramka va uçqunlar, qatorlar kök tölqin bilan paydo böladi.
-  Меню в трее теперь на русском. Новое окно «Настройки» (двойной щелчок по значку): светящаяся рамка с искорками, строки появляются синей волной.
-- Sozlamalarda: avtozamenani yoqiş / öçiriş, Windows bilan işga tuşiş, tez iboralarni (aa, vv, rr) öçiriş.
-  В настройках: включить / выключить автозамену, запуск вместе с Windows, отключить быстрые фразы (aa, vv, rr).
-- Belgida kiçik «by işax» yozuvi.
-  На значке маленькая надпись «by işax».
+- Sozlamalar oynasi endi animatsiyasiz, darhol oçiladi.
+  Окно «Настройки» теперь открывается сразу, без анимации.
+- Menyu rus tilida; sozlamalarda: avtozamena, Windows bilan işga tuşiş, tez iboralar (aa, vv, rr).
+  Меню на русском; в настройках: автозамена, запуск вместе с Windows, быстрые фразы (aa, vv, rr).
