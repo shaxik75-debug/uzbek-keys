@@ -23,6 +23,9 @@ final class KeyPrefs {
                                   0xFFD93D, 0x6BCB77, 0x4ECDC4, 0x4D96FF, 0x9B5DE5, 0xF15BB5, 0xA47148]
     static let weights: [UIFont.Weight] = [.light, .regular, .medium, .bold]
 
+    /// Keyboards offered in this version (Russian and English were removed).
+    static let available = ["YA", "OZ", "UZ"]
+
     static func index(_ id: String) -> Int { langIds.firstIndex(of: id) ?? 0 }
 
     private let d = UserDefaults.standard
@@ -34,7 +37,7 @@ final class KeyPrefs {
     var enabledLangs: [String] {
         let s = d.string(forKey: "langs") ?? "YA,RU,EN"
         let set = Set(s.split(separator: ",").map { String($0) })
-        let out = KeyPrefs.langIds.filter { set.contains($0) }
+        let out = KeyPrefs.available.filter { set.contains($0) }
         return out.isEmpty ? ["YA"] : out
     }
 
@@ -47,7 +50,7 @@ final class KeyPrefs {
             if list.contains(id) && list.count <= 1 { return false }
             list.removeAll { $0 == id }
         }
-        let ordered = KeyPrefs.langIds.filter { list.contains($0) }
+        let ordered = KeyPrefs.available.filter { list.contains($0) }
         d.set(ordered.joined(separator: ","), forKey: "langs")
         return true
     }
@@ -62,6 +65,9 @@ final class KeyPrefs {
     }
 
     var replace: Bool { get { bool("enabled", true) } set { d.set(newValue, forKey: "enabled") } }
+    var haptic: Bool { get { bool("haptic", true) } set { d.set(newValue, forKey: "haptic") } }
+    /// Letters on the keys: 0 normal, 1 bold, 2 italic, 3 bold italic.
+    var fontStyle: Int { get { clamp(int("fstyle", 0), 0, 3) } set { d.set(newValue, forKey: "fstyle") } }
     var phrases: Bool { get { bool("phrases", true) } set { d.set(newValue, forKey: "phrases") } }
     var suggest: Bool { get { bool("suggest", true) } set { d.set(newValue, forKey: "suggest") } }
     var shape: Int { get { clamp(int("shape", 0), 0, 2) } set { d.set(newValue, forKey: "shape") } }
@@ -328,13 +334,14 @@ final class TouchView: UIView {
     var onEnded: ((UITouch, UIEvent?, Bool) -> Void)?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { onBegan?(t, event) }
+        // Several fingers in one event: handle them in the order they touched (no swapped or lost letters).
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { onBegan?(t, event) }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches { onMoved?(t, event) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { onEnded?(t, event, false) }
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { onEnded?(t, event, false) }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches { onEnded?(t, event, true) }
@@ -397,6 +404,8 @@ final class KeyboardViewController: UIInputViewController {
     private var oneColor = 0x4D96FF
     private var oneSpecial = 0x3A3A3C
     private var custom: [String: Int] = [:]
+    private var hapticOn = true
+    private var fontStyle = 0
 
     private var suggestions: [String] = []
     private var painting = false
@@ -504,7 +513,12 @@ final class KeyboardViewController: UIInputViewController {
     private let touchExtra: CGFloat = 12
     private var keyboardHeight: CGFloat {
         let keys: CGFloat = isLandscape ? 160 : [190, 206, 236][heightIdx]
-        return barHeight + keys
+        let normal = barHeight + keys
+        if !settingsView.isHidden {
+            // Settings open on the whole screen (everything below the status bar).
+            return max(normal, UIScreen.main.bounds.height - (isLandscape ? 40 : 100))
+        }
+        return normal
     }
 
     private func loadSettings() {
@@ -522,6 +536,8 @@ final class KeyboardViewController: UIInputViewController {
         oneColor = prefs.oneColor
         oneSpecial = prefs.oneSpecial
         custom = prefs.custom
+        hapticOn = prefs.haptic
+        fontStyle = prefs.fontStyle
     }
 
     /// Returns true when the colours changed (the keys then need restyling).
@@ -608,7 +624,7 @@ final class KeyboardViewController: UIInputViewController {
         painting = false
         if shift == 2 { shift = 0 }
         fullAccess = hasFullAccess
-        if fullAccess { haptic.prepare() }
+        if fullAccess && hapticOn { haptic.prepare() }
         mode = .letters
         lastFieldType = textDocumentProxy.keyboardType ?? .default
         if isNumberField { mode = .symbols }        // number / decimal / phone fields open with digits
@@ -1121,6 +1137,8 @@ final class KeyboardViewController: UIInputViewController {
         keysView.isHidden = true
         bar.isHidden = true
         emojiView.isHidden = true
+        heightConstraint?.constant = keyboardHeight
+        view.setNeedsLayout()
         layoutSettings()
         settingsScroll.contentOffset = .zero
     }
@@ -1148,7 +1166,7 @@ final class KeyboardViewController: UIInputViewController {
         let p = prefs
 
         settingsStack.addArrangedSubview(sectionLabel("KLAVIATURALAR / КЛАВИАТУРЫ"))
-        for (i, id) in KeyPrefs.langIds.enumerated() {
+        for (i, id) in KeyPrefs.langIds.enumerated() where KeyPrefs.available.contains(id) {
             let title = KeyPrefs.flags[i] + "  " + KeyPrefs.names[i] + "  (" + KeyPrefs.descs[i] + ")"
             settingsStack.addArrangedSubview(switchRow(title, p.enabledLangs.contains(id)) { [weak self] s in
                 guard let self = self else { return }
@@ -1188,6 +1206,10 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .valueChanged)
         slider.addAction(UIAction { [weak self] _ in self?.clickFeedback() }, for: [.touchUpInside, .touchUpOutside])
         settingsStack.addArrangedSubview(slider)
+        settingsStack.addArrangedSubview(switchRow("Tebraniş / Вибрация при нажатии", p.haptic) { [weak self] s in
+            self?.prefs.haptic = s.isOn
+            self?.hapticOn = s.isOn
+        })
         if !hasFullAccess {
             settingsStack.addArrangedSubview(sectionLabel("Ovoz va tebraniş uçun: Sozlamalar → Klaviatura → Uzbek Keys → «Töliq ruxsat».\nДля звука и вибрации включите «Полный доступ»."))
         }
@@ -1212,6 +1234,9 @@ final class KeyboardViewController: UIInputViewController {
         })
         settingsStack.addArrangedSubview(segRow("Qalinligi / Жирность", ["Тонкий", "Обычный", "Средний", "Жирный"], p.weight) { [weak self] i in
             self?.prefs.weight = i
+        })
+        settingsStack.addArrangedSubview(segRow("Harflar uslubi / Стиль букв", ["Обычный", "Жирный", "Курсив", "Жирн.+курсив"], p.fontStyle) { [weak self] i in
+            self?.prefs.fontStyle = i
         })
         settingsStack.addArrangedSubview(segRow("Mavzu / Тема", ["Как в телефоне", "Светлая", "Тёмная"], p.theme) { [weak self] i in
             self?.prefs.theme = i
@@ -1430,9 +1455,15 @@ final class KeyboardViewController: UIInputViewController {
 
     private var fontCache: [String: UIFont] = [:]
     private func letterFont(_ size: CGFloat, _ w: UIFont.Weight) -> UIFont {
-        let key = "\(size)-\(w.rawValue)"
+        let key = "\(size)-\(w.rawValue)-\(fontStyle)"
         if let f = fontCache[key] { return f }
-        let f = UIFont.systemFont(ofSize: size, weight: w)
+        let bold = fontStyle == 1 || fontStyle == 3
+        var f = UIFont.systemFont(ofSize: size, weight: bold ? .bold : w)
+        if fontStyle >= 2 {
+            var traits: UIFontDescriptor.SymbolicTraits = [.traitItalic]
+            if bold { traits.insert(.traitBold) }
+            if let d = f.fontDescriptor.withSymbolicTraits(traits) { f = UIFont(descriptor: d, size: size) }
+        }
         fontCache[key] = f
         return f
     }
@@ -1624,8 +1655,13 @@ final class KeyboardViewController: UIInputViewController {
 
     private func clickFeedback() {
         guard fullAccess else { return }
-        haptic.impactOccurred()
-        haptic.prepare()
+        if hapticOn {
+            // Vibrate a moment later, after the key has been drawn, so it never holds the key back.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.004) { [weak self] in
+                self?.haptic.impactOccurred()
+                self?.haptic.prepare()
+            }
+        }
         let v = volume
         guard v > 0 else { return }
         // The click sound is played off the main thread so it never delays the key.
