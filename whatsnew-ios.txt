@@ -1,10 +1,12 @@
-- Tez yozganda harflar tuşib qolmaydi: tizim imo-işoralari endi bosişlarni uşlab qolmaydi.
-  При быстром наборе буквы больше не пропадают: системные жесты не задерживают нажатия.
-- Bir barmoq harfda turib qolsa ham, ikkinçi barmoq bilan yozish davom etadi.
-  Если один палец задержался на букве, второй продолжает печатать без пропусков.
-- Yuqori qator tugmalariga biroz tepadan bosilsa ham harf yoziladi (takliflar paneliga tuşmaydi).
-  Нажатие чуть выше верхнего ряда теперь печатает букву, а не попадает в панель подсказок.
-- Uzoq bosiş (ö ğ ş ç, kursor) 0,5 soniya — tasodifan ishga tuşmaydi.
-  Долгое нажатие (ö ğ ş ç, курсор) — 0,5 секунды, реже срабатывает случайно.
-- Harflar barmoq tegişi bilan yoziladi, L yonidagi ' tugmasi olib taşlandi.
-  Буквы печатаются в момент касания, клавиша ' рядом с L убрана.
+- Sozlamalarda tebranişni yoqiş/öçiriş.
+  В настройках можно включить и выключить вибрацию.
+- Sozlamalar (⚙) butun ekranda oçiladi.
+  Настройки (⚙) открываются на весь экран.
+- Harflar uslubi: oddiy, qalin, kursiv, qalin kursiv.
+  Стиль букв: обычный, жирный, курсив, жирный курсив.
+- Rus va ingliz klaviaturalari olib taşlandi (Yangi lotin, Oʻzbekcha, Ўзбекча qoldi).
+  Убраны русская и английская раскладки (остались Yangi lotin, Oʻzbekcha, Ўзбекча).
+- Tez yozganda: bir neçta barmoq bosgan tartibda yoziladi, tebraniş harfni uşlab qolmaydi.
+  Быстрый набор: нажатия нескольких пальцев обрабатываются по порядку, вибрация не задерживает букву.
+- Harflar Apple klaviaturasidek ölçamda.
+  Размер букв как на клавиатуре Apple.
