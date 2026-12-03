@@ -23,6 +23,6 @@ Uzbek Keys (the keyboard and the app) does not collect any data and never sends 
 - "Full Access" is used only for key sounds, haptics and for passing the app's settings to the keyboard (they stay on the phone). The keyboard works without it.
 - No ads, no analytics, no tracking. No data is shared with third parties.
 
-Contact / Aloqa / Связь: shax_7@mail.ru · https://github.com/shaxik75-debug/uzbek-keys/issues
+Contact / Aloqa / Связь: https://github.com/shaxik75-debug/uzbek-keys/issues
 
 by işax
