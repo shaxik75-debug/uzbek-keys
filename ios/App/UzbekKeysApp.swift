@@ -106,7 +106,7 @@ struct ContentView: View {
                     Step(number: 4, text: "Bayroqli tugma (🇺🇿 YA) — klaviaturani almaştiradi: Yangi lotin, Oʻzbekcha, Ўзбекча, Русский.")
                     Step(number: 5, text: "☺ — smayliklar. «öğ» tugmasi — almaşişni yoqadi / öçiradi.")
                     Step(number: 6, text: "Klaviatura köp yozgan sözlaringizni eslab qoladi va tepada taklif qiladi.")
-                    Step(number: 7, text: "⚙ (klaviatura tepasida, çapda) — sozlamalar şu ilovada butun ekranda oçiladi: klaviaturalar, tugmalar rangi, şaffofligi, şakli, qalinligi, ovoz, mavzu. Tepada — sozlamalar tili: Özb / Рус / Eng.")
+                    Step(number: 7, text: "⚙ (klaviatura tepasida, çapda) yoki tepadagi «Klaviatura sozlamalari» tugmasi — sozlamalar: klaviaturalar, tugmalar rangi, şaffofligi, şakli, qalinligi, ovoz, mavzu. Tepada — sozlamalar tili: Özb / Рус / Eng.")
                     Step(number: 8, text: "o, g, s, c ni bosib turing — ö, ğ, ş, ç. Ikki marta probel — nuqta. Probelni bosib turib suring — kursor yuradi.")
                 }
 
@@ -117,7 +117,7 @@ struct ContentView: View {
                     Step(number: 4, text: "Кнопка с флагом (🇺🇿 YA) — сменить клавиатуру: Yangi lotin, Oʻzbekcha, Ўзбекча, Русский.")
                     Step(number: 5, text: "☺ — смайлики. Кнопка «öğ» — включить / выключить замену.")
                     Step(number: 6, text: "Клавиатура запоминает ваши частые слова и подсказывает их сверху.")
-                    Step(number: 7, text: "⚙ (над клавиатурой, слева) — настройки открываются на весь экран в этом приложении: клавиатуры, цвет и прозрачность клавиш, форма, жирность, громкость, тема. Вверху — язык настроек: Özb / Рус / Eng.")
+                    Step(number: 7, text: "⚙ (над клавиатурой, слева) или кнопка «Настройки клавиатуры» вверху (на весь экран) — настройки: клавиатуры, цвет и прозрачность клавиш, форма, жирность, громкость, тема. Вверху — язык настроек: Özb / Рус / Eng.")
                     Step(number: 8, text: "Удерживайте o, g, s, c — ö, ğ, ş, ç. Два пробела — точка. Удерживайте пробел и ведите пальцем — курсор.")
                 }
 
@@ -135,6 +135,8 @@ struct ContentView: View {
                 }
 
                 Section(footer: Text("Ovoz va tebraniş / Звук и вибрация: Sozlamalar → Asosiy → Klaviatura → Klaviaturalar → Uzbek Keys → «Töliq ruxsat» / «Полный доступ». Klaviatura internetga çiqmaydi va matnni heç qayerga yubormaydi. Клавиатура не выходит в интернет и никуда не отправляет текст.")) {
+                    Link("Maxfiylik siyosati / Политика конфиденциальности",
+                         destination: URL(string: "https://github.com/shaxik75-debug/uzbek-keys/blob/main/PRIVACY.md")!)
                     HStack {
                         Text("Uzbek Keys \(version)")
                         Spacer()
