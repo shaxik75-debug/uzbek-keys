@@ -67,6 +67,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$PWD/build/UzbekKeys.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) APPSTORE' \
             archive
           APP="$PWD/build/UzbekKeys.xcarchive/Products/Applications/UzbekKeys.app"
           for x in "$APP"/PlugIns/*.appex; do
