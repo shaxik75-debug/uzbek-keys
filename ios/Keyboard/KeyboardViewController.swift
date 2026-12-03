@@ -1439,7 +1439,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// ⚙: the settings open full screen in the app; if that is not possible, inside the keyboard.
+    /// The App Store build always opens them inside the keyboard: App Store rule 4.4.1 does not let
+    /// a keyboard open other apps (the full-screen settings are in the Uzbek Keys app itself).
     @objc private func openSettings() {
+        #if APPSTORE
+        showKeyboardSettings()
+        return
+        #endif
         guard sharedSettings, let url = URL(string: "uzbekkeys://settings") else {
             showKeyboardSettings()
             return
