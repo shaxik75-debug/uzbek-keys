@@ -800,6 +800,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        noteEcho()
         let ft = textDocumentProxy.keyboardType ?? .default
         if ft != lastFieldType {
             // Moved to another field: number fields get the digits, text fields the letters.
@@ -822,6 +823,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
+        noteEcho()
         if isOwnEcho {
             scheduleHostSync()
         } else {
@@ -2394,6 +2396,21 @@ final class KeyboardViewController: UIInputViewController {
     private var lagMax = 0.0
     private var lagMaxKey = ""
     private var lagWork = 0.0
+    // How long the app (Telegram, Notes…) takes to show what the keyboard sent it.
+    private var echoSent: CFTimeInterval = 0
+    private var echoN = 0
+    private var echoSum = 0.0
+    private var echoMax = 0.0
+
+    private func noteEcho() {
+        guard echoSent > 0 else { return }
+        let ms = (CACurrentMediaTime() - echoSent) * 1000
+        echoSent = 0
+        guard ms < 3000 else { return }
+        echoN += 1
+        echoSum += ms
+        echoMax = max(echoMax, ms)
+    }
 
     /// wait = from the finger touching the glass until the keyboard gets the touch;
     /// work = how long the keyboard itself spends on the key.
@@ -2418,13 +2435,18 @@ final class KeyboardViewController: UIInputViewController {
         lagMax = 0
         lagMaxKey = ""
         lagWork = 0
+        echoSent = 0
+        echoN = 0
+        echoSum = 0
+        echoMax = 0
     }
 
     private func saveLagInfo() {
         guard lagTaps > 0 else { return }
         let key = lagMaxKey.count == 1 ? lagMaxKey : lagMaxKey.lowercased()
         let info = [String(lagTaps), String(Int(lagSum / Double(lagTaps))), String(lagSlow), String(Int(lagMax)),
-                    key, String(Int(lagWork.rounded(.up)))].joined(separator: "|")
+                    key, String(Int(lagWork.rounded(.up))),
+                    String(echoN > 0 ? Int(echoSum / Double(echoN)) : 0), String(Int(echoMax))].joined(separator: "|")
         let d = KeyPrefs.store
         DispatchQueue.global(qos: .utility).async { d.set(info, forKey: "lagInfo") }
     }
@@ -2701,13 +2723,18 @@ final class KeyboardViewController: UIInputViewController {
     private var suggestionsScheduled = false
 
     /// Works out suggestions right after the key is shown, so typing never waits for them.
+    private var suggestionWork: DispatchWorkItem?
+
+    /// While the fingers are typing fast the suggestions wait for a short pause (0.1 s), so the main
+    /// thread is free for the next key; they appear as soon as typing slows down.
     private func scheduleSuggestions() {
-        if suggestionsScheduled { return }
-        suggestionsScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            self?.suggestionsScheduled = false
+        suggestionWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            self?.suggestionWork = nil
             self?.updateSuggestions()
         }
+        suggestionWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: w)
     }
 
     private func shiftTapped() {
@@ -2838,6 +2865,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insert(_ s: String) {
         lastOwnEdit = CACurrentMediaTime()
+        if echoSent == 0 { echoSent = lastOwnEdit }
         textDocumentProxy.insertText(s)
         if s.contains("\n") {
             beforeCache = nil
@@ -2848,6 +2876,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func deleteBack() {
         lastOwnEdit = CACurrentMediaTime()
+        if echoSent == 0 { echoSent = lastOwnEdit }
         textDocumentProxy.deleteBackward()
         guard var b = beforeCache else { return }
         if b.count <= 16 {
