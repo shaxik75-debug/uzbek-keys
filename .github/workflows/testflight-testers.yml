@@ -1,0 +1,80 @@
+name: TestFlight status and testers
+
+# Shows the TestFlight builds of every app in the account and makes sure each app has an
+# internal tester group "Я" with access to all builds that includes every App Store Connect user.
+# Run by hand: Actions -> TestFlight status and testers -> Run workflow.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  testers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check builds and add testers
+        env:
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import json, os, time, urllib.request, urllib.error
+          import jwt
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["ISS"], "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"},
+                             os.environ["P8"], algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
+
+          def call(method, path, body=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, method=method,
+                                           data=json.dumps(body).encode() if body else None,
+                                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req) as r:
+                      return r.status, json.loads(r.read() or b"{}")
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read() or b"{}")
+
+          code, users = call("GET", "/v1/users?limit=50")
+          people = [u["attributes"] for u in users.get("data", [])] if code == 200 else []
+          print("App Store Connect users:", [p.get("username") for p in people] or ("cannot read users: %s" % code))
+
+          code, apps = call("GET", "/v1/apps?limit=50")
+          for app in apps.get("data", []):
+              aid, name = app["id"], app["attributes"]["name"]
+              print("\n=== %s (%s)" % (name, app["attributes"]["bundleId"]))
+              code, builds = call("GET", "/v1/builds?filter[app]=%s&sort=-uploadedDate&limit=5" % aid)
+              for b in builds.get("data", []):
+                  a = b["attributes"]
+                  print("  build %s: %s, uploaded %s, expired=%s, encryption=%s" % (
+                      a.get("version"), a.get("processingState"), a.get("uploadedDate"), a.get("expired"), a.get("usesNonExemptEncryption")))
+              if not builds.get("data"):
+                  print("  no builds yet", "" if code == 200 else (code, builds))
+
+              code, groups = call("GET", "/v1/apps/%s/betaGroups?limit=50" % aid)
+              internal = [g for g in groups.get("data", []) if g["attributes"].get("isInternalGroup")]
+              if internal:
+                  gid = internal[0]["id"]
+                  print("  internal group:", internal[0]["attributes"]["name"])
+              else:
+                  code, res = call("POST", "/v1/betaGroups", {"data": {"type": "betaGroups",
+                      "attributes": {"name": "Я", "isInternalGroup": True, "hasAccessToAllBuilds": True},
+                      "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})
+                  print("  created internal group 'Я' ->", code, "" if code in (200, 201) else res)
+                  if code not in (200, 201):
+                      continue
+                  gid = res["data"]["id"]
+
+              code, testers = call("GET", "/v1/betaGroups/%s/betaTesters?limit=50" % gid)
+              have = {(t["attributes"].get("email") or "").lower() for t in testers.get("data", [])}
+              for p in people:
+                  email = (p.get("username") or "").lower()
+                  if not email or email in have:
+                      print("  tester already in group:", email)
+                      continue
+                  code, res = call("POST", "/v1/betaTesters", {"data": {"type": "betaTesters",
+                      "attributes": {"email": email, "firstName": p.get("firstName") or "", "lastName": p.get("lastName") or ""},
+                      "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": gid}]}}}})
+                  print("  added tester", email, "->", code, "" if code in (200, 201) else res.get("errors", res))
+          PY
