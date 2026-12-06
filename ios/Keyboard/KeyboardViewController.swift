@@ -86,6 +86,8 @@ final class KeyPrefs {
     var ui: Int { get { clamp(int("ui", 1), 0, 2) } set { d.set(newValue, forKey: "ui") } }
     /// Key transparency, 0...90 %.
     var transparency: Int { get { clamp(int("transp", 0), 0, 90) } set { d.set(newValue, forKey: "transp") } }
+    /// Key brightness, 0...100 % (0 = as on the Apple keyboard).
+    var brightness: Int { get { clamp(int("bright", 0), 0, 100) } set { d.set(newValue, forKey: "bright") } }
     var custom: [String: Int] {
         get { d.dictionary(forKey: "custom") as? [String: Int] ?? [:] }
         set { d.set(newValue, forKey: "custom") }
@@ -118,6 +120,17 @@ func darker(_ c: UIColor) -> UIColor {
     var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     guard c.getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return c }
     return UIColor(hue: h, saturation: s, brightness: b * 0.8, alpha: a)
+}
+
+/// The same colour made lighter by f (0...1), for the «Key brightness» setting.
+func lighter(_ c: UIColor, _ f: CGFloat) -> UIColor {
+    var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    if c.getHue(&h, saturation: &s, brightness: &b, alpha: &a) {
+        return UIColor(hue: h, saturation: s * (1 - 0.3 * f), brightness: b + (1 - b) * f, alpha: a)
+    }
+    var w: CGFloat = 0
+    if c.getWhite(&w, alpha: &a) { return UIColor(white: w + (1 - w) * f, alpha: a) }
+    return c
 }
 
 // MARK: - Word memory
@@ -471,6 +484,7 @@ final class KeyboardViewController: UIInputViewController {
     private var themeMode = 0
     private var volume = 40
     private var transparency = 0
+    private var brightness = 0
     private var colorMode = 0
     private var oneColor = 0x4D96FF
     private var oneSpecial = 0x3A3A3C
@@ -501,6 +515,8 @@ final class KeyboardViewController: UIInputViewController {
     private let keysView = TouchView()
     private let bar = UIView()
     private let gearButton = UIButton(type: .system)
+    private let pasteButton = UIButton(type: .system)
+    private let toggleButton = UIButton(type: .system)
     private var sugButtons: [UIButton] = []
     private var sugSeparators: [UIView] = []
     private let paintLabel = UILabel()
@@ -605,6 +621,7 @@ final class KeyboardViewController: UIInputViewController {
         themeMode = prefs.theme
         volume = prefs.volume
         transparency = prefs.transparency
+        brightness = prefs.brightness
         colorMode = prefs.colorMode
         oneColor = prefs.oneColor
         oneSpecial = prefs.oneSpecial
@@ -871,6 +888,13 @@ final class KeyboardViewController: UIInputViewController {
         gearButton.setImage(UIImage(systemName: "gearshape"), for: .normal)
         gearButton.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
         bar.addSubview(gearButton)
+        pasteButton.setImage(UIImage(systemName: "doc.on.clipboard"), for: .normal)
+        pasteButton.addTarget(self, action: #selector(pasteTapped), for: .touchUpInside)
+        bar.addSubview(pasteButton)
+        toggleButton.setTitle("öğ", for: .normal)
+        toggleButton.titleLabel?.font = .systemFont(ofSize: 19, weight: .semibold)
+        toggleButton.addTarget(self, action: #selector(toggleTapped), for: .touchUpInside)
+        bar.addSubview(toggleButton)
         for i in 0..<3 {
             let b = UIButton(type: .system)
             b.titleLabel?.font = .systemFont(ofSize: 16)
@@ -900,13 +924,18 @@ final class KeyboardViewController: UIInputViewController {
     private func layoutBar() {
         let W = bar.bounds.width
         let H = bar.bounds.height
+        // ⚙ and «paste» on the left, öğ on the right (Uzbek Latin keyboards), suggestions in between.
         gearButton.frame = CGRect(x: 0, y: 0, width: 44, height: H)
-        let cw = (W - 44) / 3
+        pasteButton.frame = CGRect(x: 44, y: 0, width: 40, height: H)
+        toggleButton.frame = CGRect(x: W - 52, y: 0, width: 52, height: H)
+        let left: CGFloat = 84
+        let right: CGFloat = toggleButton.isHidden ? 0 : 52
+        let cw = (W - left - right) / 3
         for (i, b) in sugButtons.enumerated() {
-            b.frame = CGRect(x: 44 + CGFloat(i) * cw + 4, y: 0, width: cw - 8, height: H)
+            b.frame = CGRect(x: left + CGFloat(i) * cw + 4, y: 0, width: cw - 8, height: H)
         }
         for (i, s) in sugSeparators.enumerated() {
-            s.frame = CGRect(x: 44 + CGFloat(i + 1) * cw, y: H * 0.28, width: 1, height: H * 0.44)
+            s.frame = CGRect(x: left + CGFloat(i + 1) * cw, y: H * 0.28, width: 1, height: H * 0.44)
         }
         paintLabel.frame = CGRect(x: 12, y: 0, width: W - 150, height: H)
         paintDone.frame = CGRect(x: W - 136, y: 0, width: 128, height: H)
@@ -914,6 +943,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func styleBar() {
         gearButton.tintColor = textColor.withAlphaComponent(0.6)
+        pasteButton.tintColor = textColor.withAlphaComponent(0.6)
         for b in sugButtons { b.setTitleColor(textColor, for: .normal) }
         for s in sugSeparators { s.backgroundColor = textColor.withAlphaComponent(0.2) }
         paintLabel.textColor = textColor
@@ -927,6 +957,13 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateBar() {
         gearButton.isHidden = painting
+        pasteButton.isHidden = painting
+        let showToggle = hasToggle && !painting
+        if toggleButton.isHidden == showToggle {
+            toggleButton.isHidden = !showToggle
+            layoutBar()
+        }
+        toggleButton.setTitleColor(replacementsOn ? UIColor.systemGreen : textColor.withAlphaComponent(0.35), for: .normal)
         paintLabel.isHidden = !painting
         paintDone.isHidden = !painting
         for (i, b) in sugButtons.enumerated() {
@@ -940,6 +977,40 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         for s in sugSeparators { s.isHidden = painting || !suggestOn }
+    }
+
+    /// öğ in the bar: switches the Uzbek letter replacements on and off.
+    @objc private func toggleTapped() {
+        clickFeedback()
+        replacementsOn.toggle()
+        prefs.replace = replacementsOn
+        lastOriginal = nil
+        lastReplacement = nil
+        toggleNotice = replacementsOn ? "öğ ✓" : "öğ — off"
+        updateBar()
+        afterEdit()
+    }
+
+    /// «Paste» in the bar: types the text on the clipboard (a keyboard can read it only with Full Access).
+    @objc private func pasteTapped() {
+        clickFeedback()
+        lastOriginal = nil
+        lastReplacement = nil
+        guard hasFullAccess else {
+            toggleNotice = t("Töliq ruxsat kerak", "Нужен «Полный доступ»", "Needs Full Access")
+            afterEdit()
+            return
+        }
+        guard let s = UIPasteboard.general.string, !s.isEmpty else {
+            toggleNotice = t("Bufer böş", "Буфер пуст", "Clipboard is empty")
+            afterEdit()
+            return
+        }
+        toggleNotice = nil
+        insert(s)
+        beforeCache = nil
+        if shift == 1 { setShift(0) }
+        afterEdit()
     }
 
     @objc private func suggestionTapped(_ b: UIButton) {
@@ -1807,6 +1878,11 @@ final class KeyboardViewController: UIInputViewController {
                                 value: p.transparency, max: 90) { [weak self] v in
             self?.prefs.transparency = v
         }
+        let brCell = sliderCell(iconView("sun.max.fill", .systemOrange),
+                                t("Tugmalar yorqinligi", "Яркость клавиш", "Key brightness"),
+                                value: p.brightness, max: 100) { [weak self] v in
+            self?.prefs.brightness = v
+        }
         let shapeCell = segCell(iconView("square.on.circle", .systemTeal), t("Tugmalar şakli", "Форма клавиш", "Key shape"),
                                 ["Apple", t("Yumaloq", "Скруглённые", "Rounded"), t("Dumaloq", "Круглые", "Round")],
                                 p.shape) { [weak self] i in self?.prefs.shape = i }
@@ -1819,7 +1895,7 @@ final class KeyboardViewController: UIInputViewController {
                                  t("Yoruğ", "Светлая", "Light"), t("Qoronği", "Тёмная", "Dark")],
                                 p.theme) { [weak self] i in self?.prefs.theme = i }
         settingsStack.addArrangedSubview(section(t("Körinişi", "Внешний вид", "Look"),
-                                                 [colorCell, trCell, shapeCell, weightCell, themeCell]))
+                                                 [colorCell, trCell, brCell, shapeCell, weightCell, themeCell]))
 
         // Word memory
         let memNote = footnote(t("Klaviatura köp yozgan sözlaringizni eslab qoladi.",
@@ -1903,7 +1979,7 @@ final class KeyboardViewController: UIInputViewController {
         var bottom = [mode == .symbols || mode == .symbols2 ? "ABC" : "SYM1"]
         if langCount > 1 || needsInputModeSwitchKey { bottom.append("LANG") }
         bottom.append("EMOJI")
-        if hasToggle { bottom.append("TOGGLE") }
+        // öğ (letter replacements on/off) is in the bar at the top, on the right.
         bottom.append("SPACE")
         bottom.append("RET")
         rs.append(bottom)
@@ -2112,8 +2188,16 @@ final class KeyboardViewController: UIInputViewController {
     private func style(_ k: KeyView) {
         let id = k.id
         let special = !isCharacter(id) && id != "SPACE"
-        let (base, pressed, apple) = colors(for: k, special: special)
-        let fg = apple ? textColor : textOn(base)
+        let (b0, p0, apple) = colors(for: k, special: special)
+        var base = b0
+        var pressed = p0
+        if brightness > 0 {
+            // «Key brightness»: the keys themselves get lighter; the letters turn black when needed.
+            let f = CGFloat(brightness) / 100
+            base = lighter(base, f * 0.6)
+            pressed = lighter(pressed, f * 0.3)
+        }
+        let fg = (apple && brightness == 0) ? textColor : textOn(base)
         let weight = KeyPrefs.weights[weightIdx]
         let specialWeight: UIFont.Weight = weightIdx >= 2 ? .medium : weight
         k.cornerShape = shapeIdx
@@ -2131,7 +2215,9 @@ final class KeyboardViewController: UIInputViewController {
         switch id {
         case "SHIFT":
             k.icon.image = symbol(shift == 2 ? "capslock.fill" : (shift == 1 ? "shift.fill" : "shift"))
-            if shift > 0 && !glassStyle && apple { k.baseColor = keyColor }
+            if shift > 0 && !glassStyle && apple {
+                k.baseColor = brightness > 0 ? lighter(keyColor, CGFloat(brightness) / 100 * 0.6) : keyColor
+            }
         case "DEL":
             k.icon.image = symbol("delete.left", size: 21)
         case "LANG":
@@ -2597,6 +2683,7 @@ final class KeyboardViewController: UIInputViewController {
         buildKeys()
         updateAutoShift()
         updateSuggestions()
+        updateBar()
     }
 
     private func typeCommitted(_ s: String) {
