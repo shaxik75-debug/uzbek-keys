@@ -6,5 +6,7 @@
   В настройках новая «Яркость клавиш»: клавиши можно сделать ярче.
 - Klaviatura 120 Hz ekranli iPhone'larda ikki baravar tez çiziladi; takliflar tez yoziş paytida klaviaturani band qilmaydi.
   На iPhone с экраном 120 Гц клавиатура рисуется в 2 раза чаще; подсказки больше не занимают клавиатуру во время быстрого набора.
-- «Tezlik tekşiruvi»da yangi qator: ilova javobi (harf ilovada qança vaqtda paydo böladi).
-  В «Проверке скорости» новая строка: ответ приложения (через сколько буква появляется в приложении).
+- Tez yozganda ba'zi bosişlar yöqolib ketardi (harf yozilmasdi) — tuzatildi.
+  Исправлено: при быстром наборе некоторые нажатия терялись (буква не печаталась).
+- «Tezlik tekşiruvi»da yangi qator: qutqarilgan bosişlar.
+  В «Проверке скорости» новая строка: спасённые нажатия.
