@@ -1,6 +1,6 @@
-- Yoziş paytidagi qotişlar tuzatildi: klaviatura har harfdan keyin özini qayta ölçamaydi, ilova javoblari yozişni toxtatmaydi, tebraniş tezroq.
-  Исправлены подвисания при наборе: клавиатура больше не пересчитывает свой размер после каждой буквы, ответы приложения не тормозят набор, вибрация быстрее.
-- Ekran çetidagi tugmalar (a, q, p, l) darhol bosiladi.
-  Клавиши у края экрана (a, q, p, l) нажимаются сразу.
-- Sozlamalarda yangi «Tezlik tekşiruvi»: keçikişlar millisekundlarda.
-  В настройках новая «Проверка скорости»: задержки в миллисекундах.
+- Yuqoridagi panelga «Qöyiş» tugmasi qöşildi (⚙ yonida): buferdagi matnni darhol yozadi.
+  В верхнюю панель добавлена кнопка «Вставить» (рядом с ⚙): вставляет текст из буфера.
+- öğ tugmasi pastdan yuqoriga, öng tomonga ötkazildi — probel kengroq böldi.
+  Кнопка öğ перенесена снизу наверх, вправо — пробел стал шире.
+- Sozlamalarda yangi «Tugmalar yorqinligi»: tugmalarni yorqinroq qiliş mumkin.
+  В настройках новая «Яркость клавиш»: клавиши можно сделать ярче.
