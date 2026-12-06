@@ -46,5 +46,5 @@ jobs:
           # Show compile errors as annotations (visible on the run page without opening the log)
           grep -E "\.swift:[0-9]+:[0-9]+: error:" build.log | sed 's#^.*/zadachi/ios/##' | sort -u | head -40 | while IFS= read -r line; do
             echo "::error::$line"
-          done
+          done || true
           grep -q "BUILD SUCCEEDED" build.log
