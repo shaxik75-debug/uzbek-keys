@@ -1,6 +1,6 @@
 // Service worker: keeps the app shell available offline.
 // Bump VERSION after every update so phones pick up the new files.
-const VERSION = 'bolajon-v1';
+const VERSION = 'bolajon-v2';
 const SHELL = [
   './', './index.html', './css/app.css', './firebase-config.js', './manifest.webmanifest',
   './js/app.js', './js/state.js', './js/i18n.js', './js/store.js', './js/views.js',

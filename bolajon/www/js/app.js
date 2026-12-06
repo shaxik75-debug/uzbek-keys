@@ -3,7 +3,7 @@ import { S, persistUi } from './state.js';
 import { t, setLang, htmlLang } from './i18n.js';
 import { createStore } from './store.js';
 import {
-  tabbar, homeView, growthView, careView, photosView, momView, settingsView,
+  tabbar, childView, momView, settingsView,
   authView, onboardingView, sheetHtml, curChild, kids,
 } from './views.js';
 import {
@@ -29,11 +29,11 @@ function doRender() {
   if (!st || st.status === 'loading') { app.innerHTML = `<div class="loading"><div class="brand">Bolajon</div><div class="spinner" aria-label="${t('common.loading')}"></div></div>`; return; }
   if (st.status === 'signedOut') { app.innerHTML = authView(); return; }
   if (st.status === 'needFamily') { if (!S.ob) S.ob = newDraft(); app.innerHTML = onboardingView(); return; }
-  if (!kids().length && S.tab !== 'settings' && S.tab !== 'mom') S.tab = 'settings';
+  if (!['child', 'mom', 'account'].includes(S.tab)) S.tab = 'child';
   const c = curChild(); if (c) S.childId = c.id;
-  const views = { home: homeView, growth: growthView, care: careView, photos: photosView, mom: momView, settings: settingsView };
+  const views = { child: childView, mom: momView, account: settingsView };
   const scroll = window.scrollY;
-  app.innerHTML = `<main class="screen ${S.tab === 'mom' ? 'mom-tab' : ''}">${(views[S.tab] || homeView)()}</main>${tabbar()}`;
+  app.innerHTML = `<main class="screen ${S.tab === 'mom' ? 'mom-tab' : ''}">${(views[S.tab] || childView)()}</main>${tabbar()}`;
   window.scrollTo(0, scroll);
   persistUi();
 }
@@ -85,6 +85,8 @@ document.addEventListener('click', (ev) => {
 
 const ACTIONS = {
   tab(el, v) { S.tab = v; S.homeDay = 0; closeSheet(); render(); window.scrollTo(0, 0); },
+  childsub(el, v) { S.childSub = v; S.homeDay = 0; render(); window.scrollTo(0, 0); },
+  momsub(el, v) { S.momSub = v; render(); window.scrollTo(0, 0); },
   child(el, v) { S.childId = v; render(); },
   day(el, v) { S.homeDay = Math.min(0, S.homeDay + Number(v)); render(); },
   metric(el, v) { S.growthMetric = v; render(); },
@@ -292,7 +294,7 @@ const FORMS = {
       if (w || l || h) await S.store.add('entries', { type: 'growth', subject: id, ts: combine(o.birthDate, '12:00'), weight: w, length: l, head: h, atBirth: true });
       if (i === 0) S.childId = id;
     }
-    S.ob = null; S.tab = 'home'; render();
+    S.ob = null; S.tab = 'child'; S.childSub = 'today'; render();
   },
   async sleep(fd, form) {
     const subject = form.dataset.subject;
@@ -377,7 +379,7 @@ function authError(e) {
 }
 
 // keep "sleeping for X" and late doses fresh
-setInterval(() => { if (S.store?.status === 'ready' && !S.sheet && ['home', 'mom'].includes(S.tab)) render(); }, 60000);
+setInterval(() => { if (S.store?.status === 'ready' && !S.sheet && ['child', 'mom'].includes(S.tab)) render(); }, 60000);
 
 // ------------------------------------------------------------ start
 setLang(S.lang);

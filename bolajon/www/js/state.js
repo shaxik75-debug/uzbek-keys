@@ -1,7 +1,9 @@
 // Shared UI state
 export const S = {
   store: null,
-  tab: localStorage.getItem('bj-tab') || 'home',
+  tab: localStorage.getItem('bj-tab') || 'child',
+  childSub: 'today',     // today | growth | care | photos
+  momSub: 'today',       // today | weight | health
   childId: localStorage.getItem('bj-child') || null,
   lang: localStorage.getItem('bj-lang') || 'ru',
   homeDay: 0,            // 0 = today, -1 = yesterday ...

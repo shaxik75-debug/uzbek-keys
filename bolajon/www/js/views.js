@@ -28,6 +28,7 @@ const I = {
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
   ruler: '<path d="M12 3v18M7 7h10M7 12h7M7 17h10"/>',
   drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  user: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.5-2 3.3-3 5.5-3s4 1 5.5 3"/>',
 };
 export function icon(name, size = 22, extra = '') {
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${I[name] || ''}</svg>`;
@@ -111,8 +112,8 @@ function childAgeLine(c) {
 }
 
 // ------------------------------------------------------------ small parts
-function seg(items, current, act, extra = '') {
-  return `<div class="seg" role="group">${items.map(([v, label]) =>
+function seg(items, current, act, extra = '', cls = 'seg') {
+  return `<div class="${cls}" role="group">${items.map(([v, label]) =>
     `<button type="button" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}" ${extra}>${label}</button>`).join('')}</div>`;
 }
 function childPills() {
@@ -125,7 +126,6 @@ function childPills() {
 function header(title, sub = '') {
   return `<header class="top">
     <div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
-    <button class="icon-btn" data-act="tab" data-v="settings" aria-label="${t('settings.title')}">${icon('gear', 22)}</button>
   </header>`;
 }
 function empty(text) { return `<div class="empty">${text}</div>`; }
@@ -135,9 +135,20 @@ function delBtn(col, id, label = '') {
 
 // ------------------------------------------------------------ tab bar
 export function tabbar() {
-  const tabs = [['home', 'baby', t('tab.baby')], ['growth', 'chart', t('tab.growth')], ['care', 'cal', t('tab.care')], ['photos', 'cam', t('tab.photos')], ['mom', 'heart', t('tab.mom')]];
+  const tabs = [['child', 'baby', t('tab.child')], ['mom', 'heart', t('tab.mom')], ['account', 'user', t('tab.account')]];
   return `<nav class="tabbar" aria-label="${t('tab.nav')}">${tabs.map(([id, ic, label]) =>
     `<button class="${S.tab === id ? 'on' : ''} ${id === 'mom' ? 'mom' : ''}" data-act="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${icon(ic, 22)}<span>${label}</span></button>`).join('')}</nav>`;
+}
+
+// ------------------------------------------------------------ CHILD (wrapper with sub-tabs)
+export function childView() {
+  const c = curChild();
+  if (!c) return header(t('tab.child')) + empty(t('child.none'));
+  const subs = { today: homeView, growth: growthView, care: careView, photos: photosView };
+  const sub = subs[S.childSub] ? S.childSub : 'today';
+  return header(esc(c.name || t('child.noname')), esc(childAgeLine(c))) + childPills() +
+    seg([['today', t('day.today')], ['growth', t('tab.growth')], ['care', t('tab.care')], ['photos', t('tab.photos')]], sub, 'childsub', '', 'subtabs') +
+    subs[sub]();
 }
 
 // ------------------------------------------------------------ HOME
@@ -157,8 +168,7 @@ export function homeView() {
   const ongoing = ongoingSleep(c.id);
   const ai = ageInfo(c);
 
-  let html = header(esc(c.name || t('child.noname')), esc(childAgeLine(c)));
-  html += childPills();
+  let html = '';
   if (ongoing) {
     html += `<div class="banner sleep">${icon('moon', 22)}<div><b>${t('sleep.now', { time: fmtTime(ongoing.ts) })}</b><div class="muted">${fmtDur(Date.now() - ongoing.ts)}</div></div>
       <button class="btn small" data-act="wake" data-id="${ongoing.id}">${t('sleep.wake')}</button></div>`;
@@ -254,8 +264,7 @@ export function growthView() {
   const pts = growthList(c.id).filter((e) => e[metric] != null).map((e) => ({ e, age: normAgeDays(c, e.ts, useCorr), v: e[metric] }));
   const last = pts[pts.length - 1];
 
-  let html = header(t('growth.title'), esc(c.name || ''));
-  html += childPills();
+  let html = '';
   html += seg([['weight', t('m.weight')], ['length', t('m.length')], ['head', t('m.head')]], metric, 'metric');
 
   if (preterm) {
@@ -396,7 +405,7 @@ function visitRow(v) {
 export function careView() {
   const c = curChild();
   if (!c) return header(t('tab.care')) + empty(t('child.none'));
-  return header(t('care.title'), esc(c.name || '')) + childPills() + careSections(c.id) +
+  return careSections(c.id) +
     `<p class="note">${icon('bell', 16)} ${S.store.mode === 'cloud' ? t('care.remindCloud') : t('care.remindLocal')}</p>`;
 }
 
@@ -405,7 +414,7 @@ export function photosView() {
   const c = curChild();
   if (!c) return header(t('tab.photos')) + empty(t('child.none'));
   const ph = D().photos.filter((p) => p.kind === 'diary' && p.subject === c.id).sort((a, b) => a.ts - b.ts);
-  let html = header(t('photo.title'), esc(c.name || '')) + childPills();
+  let html = '';
   html += `<button class="btn wide" data-act="photo-pick">${icon('plus', 18)} ${t('photo.add')}</button>`;
   if (ph.length >= 2) {
     const f = ph[0], l = ph[ph.length - 1];
@@ -437,7 +446,11 @@ export function momView() {
   const now = weights[weights.length - 1];
   const babies = Math.max(1, kids().length);
 
-  let html = `<div class="mom-scope">` + header(t('mom.title'), t('mom.sub'));
+  const sub = ['today', 'weight', 'health'].includes(S.momSub) ? S.momSub : 'today';
+  let html = `<div class="mom-scope">` + header(t('mom.title'), t('mom.sub')) +
+    seg([['today', t('day.today')], ['weight', t('mom.tabWeight')], ['health', t('mom.tabHealth')]], sub, 'momsub', '', 'subtabs');
+  if (sub === 'health') return html + careSections('mom') + '</div>';
+  if (sub === 'today') {
   if (ongoing) {
     html += `<div class="banner sleep">${icon('moon', 22)}<div><b>${t('sleep.momNow', { time: fmtTime(ongoing.ts) })}</b><div class="muted">${fmtDur(Date.now() - ongoing.ts)}</div></div>
       <button class="btn small" data-act="wake" data-id="${ongoing.id}">${t('sleep.momWake')}</button></div>`;
@@ -452,6 +465,12 @@ export function momView() {
     <div class="stat"><div class="lbl">${t('mom.sleep')}</div><div class="val">${fmtDur(sleepMs)}</div><div class="hint">${t('day.today')}</div></div>
     <div class="stat"><div class="lbl">${t('mom.milk')}</div><div class="val">${fmtNum(pumped)} ${t('u.ml')}</div><div class="hint">${t('mom.milkHint', { n: breastfeeds })}</div></div>
   </section>`;
+  const doses = dosesFor('mom');
+  html += `<section class="card"><h2>${t('mom.vitaminsToday')}</h2>${doses.length ? doses.map((d) => doseRow(d)).join('') : empty(t('med.noneToday'))}</section>`;
+  const recent = D().entries.filter((e) => e.subject === 'mom' && ['sleep', 'pump', 'mweight'].includes(e.type) && e.ts >= a - 2 * DAY).sort((x, y) => y.ts - x.ts).slice(0, 12);
+  html += `<section class="card"><h2>${t('mom.recent')}</h2>${recent.length ? recent.map(timelineRow).join('') : empty(t('home.nothing'))}</section>`;
+  return html + '</div>';
+  }
 
   // weight block
   const h = mom.height; const before = mom.weightBefore; const beforeBirth = mom.weightBeforeBirth;
@@ -474,18 +493,16 @@ export function momView() {
   if (cur && beforeBirth) html += `<p class="small">${t('mom.afterBirth', { v: fmtNum(beforeBirth - cur, 1) })}${before ? ' ' + t('mom.toBefore', { v: fmtNum(cur - before, 1) }) : ''}</p>`;
   if (!h || !before) html += `<p class="muted small">${t('mom.fillProfile')}</p>`;
   html += `<p class="muted small">${t('mom.weightNote')}</p></section>`;
-
-  html += careSections('mom');
-  const recent = D().entries.filter((e) => e.subject === 'mom' && ['sleep', 'pump', 'mweight'].includes(e.type) && e.ts >= a - 2 * DAY).sort((x, y) => y.ts - x.ts).slice(0, 12);
-  html += `<section class="card"><h2>${t('mom.recent')}</h2>${recent.length ? recent.map(timelineRow).join('') : empty(t('home.nothing'))}</section>`;
-  html += `</div>`;
-  return html;
+  html += `<button class="btn wide" data-act="sheet" data-v="mweight">${icon('plus', 18)} ${t('mom.weightAdd')}</button>`;
+  const wl = [...weights].reverse().slice(0, 20);
+  html += `<section class="card"><h2>${t('mom.weightHistory')}</h2>${wl.length ? wl.map((e) => `<div class="row"><div class="grow"><b>${fmtNum(e.kg, 1)} ${t('u.kg')}</b><div class="muted">${fmtDate(e.ts, true)}</div></div>${delBtn('entries', e.id)}</div>`).join('') : empty(t('home.nothing'))}</section>`;
+  return html + '</div>';
 }
 
 // ------------------------------------------------------------ SETTINGS
 export function settingsView() {
   const st = S.store; const f = st.family || {};
-  let html = `<header class="top"><div><button class="link back" data-act="tab" data-v="home">${icon('left', 18)} ${t('common.back')}</button><h1>${t('settings.title')}</h1></div></header>`;
+  let html = header(t('tab.account'), st.mode === 'cloud' ? esc(st.user?.email || '') : '');
   if (st.mode === 'local') {
     html += `<section class="card info"><b>${t('local.title')}</b><p>${st.cloudError ? t('local.cloudError') : t('local.text')}</p></section>`;
   } else {
