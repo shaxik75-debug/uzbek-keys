@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#8B3FE8"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#2A1170" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="860" cy="150" r="260" fill="#FFFFFF" opacity="0.07"/>
+  <circle cx="120" cy="930" r="220" fill="#FFFFFF" opacity="0.05"/>
+
+  <!-- back card -->
+  <rect x="262" y="214" width="520" height="620" rx="72" fill="#FFFFFF" opacity="0.35" transform="rotate(-7 522 524)"/>
+  <!-- main card -->
+  <g filter="url(#sh)">
+    <rect x="232" y="200" width="560" height="640" rx="76" fill="#FFFFFF"/>
+  </g>
+
+  <!-- row 1: done (green - дом) -->
+  <circle cx="352" cy="352" r="50" fill="#22C55E"/>
+  <path d="M328 352 l17 18 l33 -36" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="434" y="334" width="270" height="36" rx="18" fill="#D9DCE6"/>
+
+  <!-- row 2: done (blue - работа) -->
+  <circle cx="352" cy="520" r="50" fill="#3B82F6"/>
+  <path d="M328 520 l17 18 l33 -36" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="434" y="502" width="210" height="36" rx="18" fill="#D9DCE6"/>
+
+  <!-- row 3: open (orange) -->
+  <circle cx="352" cy="688" r="44" fill="none" stroke="#F59E0B" stroke-width="13"/>
+  <rect x="434" y="670" width="250" height="36" rx="18" fill="#3F3D56"/>
+</svg>

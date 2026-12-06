@@ -1,0 +1,50 @@
+name: Moi Zadachi iOS build check
+
+# Compiles the "Мои задачи" iPhone app (unsigned) on every change in zadachi/ so errors show up early.
+# Uploading to TestFlight is a separate, manual workflow: "Moi Zadachi iOS TestFlight".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'zadachi/**'
+      - '.github/workflows/zadachi-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: zadachi-ios-check
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: zadachi/ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: zadachi/ios
+        shell: bash
+        run: |
+          xcodebuild -project MoiZadachi.xcodeproj -scheme MoiZadachi -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
+          # Show compile errors as annotations (visible on the run page without opening the log)
+          grep -E "\.swift:[0-9]+:[0-9]+: error:" build.log | sed 's#^.*/zadachi/ios/##' | sort -u | head -40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          grep -q "BUILD SUCCEEDED" build.log
