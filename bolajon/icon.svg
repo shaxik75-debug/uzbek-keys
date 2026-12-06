@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#43918A"/>
+      <stop offset="1" stop-color="#245E59"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- mother: head, tilted toward the baby -->
+  <circle cx="440" cy="318" r="122" fill="#FFFFFF"/>
+  <!-- mother: shoulders and body, running off the bottom edge -->
+  <path d="M150 1024 C150 720 250 520 440 510 C600 502 700 560 760 650 C820 740 850 860 860 1024 Z" fill="#FFFFFF"/>
+  <!-- baby swaddle -->
+  <ellipse cx="610" cy="735" rx="185" ry="128" transform="rotate(-24 610 735)" fill="#FFDCCB"/>
+  <!-- baby head -->
+  <circle cx="712" cy="600" r="96" fill="#F4AE98"/>
+  <!-- mother's arm holding the baby -->
+  <path d="M380 760 C470 860 640 880 790 800 C800 840 790 870 770 890 C610 960 450 930 360 840 Z" fill="#FFFFFF"/>
+  <!-- heart -->
+  <path d="M820 300 c0 -36 -48 -50 -66 -13 c-18 -37 -66 -23 -66 13 c0 40 66 78 66 78 s66 -38 66 -78 z" fill="#F4AE98"/>
+</svg>
