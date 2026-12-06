@@ -4,3 +4,7 @@
   Кнопка öğ перенесена снизу наверх, вправо — пробел стал шире.
 - Sozlamalarda yangi «Tugmalar yorqinligi»: tugmalarni yorqinroq qiliş mumkin.
   В настройках новая «Яркость клавиш»: клавиши можно сделать ярче.
+- Klaviatura 120 Hz ekranli iPhone'larda ikki baravar tez çiziladi; takliflar tez yoziş paytida klaviaturani band qilmaydi.
+  На iPhone с экраном 120 Гц клавиатура рисуется в 2 раза чаще; подсказки больше не занимают клавиатуру во время быстрого набора.
+- «Tezlik tekşiruvi»da yangi qator: ilova javobi (harf ilovada qança vaqtda paydo böladi).
+  В «Проверке скорости» новая строка: ответ приложения (через сколько буква появляется в приложении).
