@@ -10,7 +10,7 @@ enum SharedStore {
 
     /// Keyboard settings copied into the shared store the first time, so nothing set earlier is lost.
     static let settingKeys = ["langs", "lang", "enabled", "haptic", "fstyle", "phrases", "suggest", "shape", "height",
-                              "weight", "theme", "volume", "cmode", "one", "oneSp", "brush", "ui", "transp",
+                              "weight", "theme", "volume", "cmode", "one", "oneSp", "brush", "ui", "transp", "bright",
                               "custom", "recent"]
 
     /// The App Group this installation can use: ours, or the one the signing tool put in the profile.
