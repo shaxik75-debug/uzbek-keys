@@ -75,7 +75,7 @@ final class SettingsModel: ObservableObject {
     var speed: [String]? {
         guard let s = d.string(forKey: "lagInfo") else { return nil }
         let p = s.components(separatedBy: "|")
-        return p.count == 6 ? p : nil
+        return p.count >= 6 ? p : nil
     }
 
     /// Requests carried out by the keyboard the next time it opens.
@@ -327,14 +327,18 @@ struct SettingsView: View {
     @ViewBuilder private var speedSection: some View {
         if let p = m.speed {
             Section(header: Text(t("Tezlik tekşiruvi", "Проверка скорости", "Speed check")),
-                    footer: Text(t("Klaviatura oxirgi marta oçilganda ölçandi. Keçikiş — barmoq tegishidan klaviatura uni olgunça.",
-                                   "Измерено, когда клавиатура была открыта в последний раз. Задержка — от касания пальцем до того, как клавиатура его получила.",
-                                   "Measured the last time the keyboard was open. Delay — from the finger touching the screen until the keyboard gets it."))) {
+                    footer: Text(t("Klaviatura oxirgi marta oçilganda ölçandi. Keçikiş — barmoq tegishidan klaviatura uni olgunça. Ilova javobi — klaviatura yuborgan harfni ilova (Telegram, Eslatmalar…) qança vaqtda körsatadi.",
+                                   "Измерено, когда клавиатура была открыта в последний раз. Задержка — от касания пальцем до того, как клавиатура его получила. Ответ приложения — сколько приложение (Telegram, Заметки…) показывает букву после того, как клавиатура её отправила.",
+                                   "Measured the last time the keyboard was open. Delay — from the finger touching the screen until the keyboard gets it. App response — how long the app (Telegram, Notes…) takes to show a letter the keyboard sent."))) {
                 valueRow(t("Bosişlar", "Нажатий", "Taps"), p[0])
                 valueRow(t("Örtaça keçikiş", "Средняя задержка", "Average delay"), p[1] + " ms")
                 valueRow(t("60 ms dan ortiq", "Задержек больше 60 мс", "Delays over 60 ms"), p[2])
                 valueRow(t("Eng katta keçikiş", "Самая большая задержка", "Longest delay"), p[3] + " ms (" + p[4] + ")")
                 valueRow(t("Klaviatura işi (eng köp)", "Работа клавиатуры (макс.)", "Keyboard work (max)"), p[5] + " ms")
+                if p.count >= 8 {
+                    valueRow(t("Ilova javobi (örtaça / eng köp)", "Ответ приложения (средн. / макс.)", "App response (avg / max)"),
+                             p[6] + " / " + p[7] + " ms")
+                }
             }
         }
     }
