@@ -58,6 +58,7 @@ final class SettingsModel: ObservableObject {
     var haptic: Bool { get { bool("haptic", true) } set { put(newValue, "haptic") } }
     var volume: Int { get { int("volume", 40, 0, 100) } set { put(newValue, "volume") } }
     var transparency: Int { get { int("transp", 0, 0, 90) } set { put(newValue, "transp") } }
+    var brightness: Int { get { int("bright", 0, 0, 100) } set { put(newValue, "bright") } }
     var colorMode: Int { get { int("cmode", 0, 0, 3) } set { put(newValue, "cmode") } }
     var shape: Int { get { int("shape", 0, 0, 2) } set { put(newValue, "shape") } }
     var weight: Int { get { int("weight", 1, 0, 3) } set { put(newValue, "weight") } }
@@ -267,6 +268,14 @@ struct SettingsView: View {
                       t("Şaffoflik", "Прозрачность клавиш", "Key transparency") + " · \(m.transparency)%")
                 Slider(value: Binding(get: { Double(m.transparency) }, set: { m.transparency = Int($0.rounded()) }),
                        in: 0...90, step: 1)
+            }
+            .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 8) {
+                label("sun.max.fill", .orange,
+                      t("Tugmalar yorqinligi", "Яркость клавиш", "Key brightness") + " · \(m.brightness)%")
+                Slider(value: Binding(get: { Double(m.brightness) }, set: { m.brightness = Int($0.rounded()) }),
+                       in: 0...100, step: 1)
             }
             .padding(.vertical, 4)
 
