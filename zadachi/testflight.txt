@@ -1,0 +1,2 @@
+Change this file to start a TestFlight upload of "Мои задачи".
+build 1

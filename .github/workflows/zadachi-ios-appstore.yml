@@ -1,14 +1,19 @@
 name: Moi Zadachi iOS TestFlight
 
 # Signed build of the "Мои задачи" iPhone app uploaded to App Store Connect (TestFlight).
-# Run it by hand: Actions -> Moi Zadachi iOS TestFlight -> Run workflow.
+# Run it by hand (Actions -> Moi Zadachi iOS TestFlight -> Run workflow) or by changing zadachi/testflight.txt.
 # Uses the same repository secrets as the Uzbek Keys upload:
 #   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (text of the .p8 file).
 # Before the first upload the app must exist in App Store Connect with bundle ID uz.moizadachi.app;
-# the "Bundle ID and app record" step registers the bundle ID and stops with instructions if the app is missing.
+# the "Bundle ID" step registers the bundle ID; if the app is missing, the job waits up to 45 minutes
+# for it to be created in App Store Connect (New App, bundle ID uz.moizadachi.app) and then uploads.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'zadachi/testflight.txt'
 
 concurrency:
   group: zadachi-ios-appstore
@@ -48,7 +53,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
 
-      - name: Bundle ID and app record
+      - name: Bundle ID and app record (waits for the app to be created)
+        timeout-minutes: 50
         env:
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
@@ -86,14 +92,23 @@ jobs:
           else:
               print("Bundle ID already registered:", bundle)
 
-          code, res = call("GET", "/v1/apps?filter[bundleId]=" + bundle)
-          if code == 200 and res.get("data"):
-              print("App record found:", res["data"][0]["attributes"].get("name"))
-          else:
-              print("::error::The app is not created in App Store Connect yet. Open appstoreconnect.apple.com -> Apps -> + -> New App: "
-                    "platform iOS, name \"Мои задачи\" (if taken, any free name, e.g. \"Мои задачи — Kundalik\"), primary language Russian, bundle ID " + bundle +
-                    ", SKU moizadachi. Then run this workflow again.")
-              sys.exit(1)
+          print("Waiting for the app record in App Store Connect (up to 45 minutes)...")
+          deadline = time.time() + 45 * 60
+          while True:
+              now = int(time.time())
+              token = jwt.encode({"iss": os.environ["ISS"], "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"},
+                                 key, algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
+              code, res = call("GET", "/v1/apps?filter[bundleId]=" + bundle)
+              if code == 200 and res.get("data"):
+                  print("App record found:", res["data"][0]["attributes"].get("name"))
+                  break
+              if time.time() > deadline:
+                  print("::error::The app is not created in App Store Connect yet. Open appstoreconnect.apple.com -> Apps -> + -> New App: "
+                        "platform iOS, name \"Мои задачи - Kundalik\", primary language Russian, bundle ID " + bundle +
+                        ", SKU moizadachi. Then run this workflow again.")
+                  sys.exit(1)
+              print("  not yet, checking again in 30 s")
+              time.sleep(30)
           PY
 
       - name: Install XcodeGen
