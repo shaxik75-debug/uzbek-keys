@@ -1,0 +1,144 @@
+name: Bolajon iOS TestFlight
+
+# Signed build of the Bolajon iPhone app uploaded to App Store Connect (TestFlight).
+# Run it by hand: Actions -> Bolajon iOS TestFlight -> Run workflow.
+# Uses the same repository secrets as the Uzbek Keys upload:
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (text of the .p8 file).
+# Before the first upload the app must exist in App Store Connect with bundle ID uz.bolajon.app;
+# the "Bundle ID and app record" step registers the bundle ID and stops with instructions if the app is missing.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: bolajon-ios-appstore
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: uz.bolajon.app
+
+jobs:
+  upload:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Check secrets
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in TEAM KID ISS P8; do
+            if [ -z "${!v}" ]; then echo "Missing secret: $v"; exit 1; fi
+          done
+
+      - name: App Store Connect key
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+
+      - name: Bundle ID and app record
+        env:
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import json, os, sys, time, urllib.request, urllib.error
+          import jwt
+          key = open(os.path.join(os.environ["RUNNER_TEMP"], "keys", "AuthKey.p8")).read()
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["ISS"], "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"},
+                             key, algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
+          bundle = os.environ["BUNDLE_ID"]
+
+          def call(method, path, body=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, method=method,
+                                           data=json.dumps(body).encode() if body else None,
+                                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req) as r:
+                      return r.status, json.loads(r.read() or b"{}")
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read() or b"{}")
+
+          code, res = call("GET", "/v1/bundleIds?filter[identifier]=" + bundle)
+          if code != 200:
+              print("Could not read bundle IDs:", code, res); sys.exit(1)
+          if not [b for b in res.get("data", []) if b["attributes"]["identifier"] == bundle]:
+              code, res = call("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {
+                  "identifier": bundle, "name": "Bolajon", "platform": "IOS"}}})
+              print("Registered bundle ID", bundle, "->", code)
+              if code not in (200, 201):
+                  print(res); sys.exit(1)
+          else:
+              print("Bundle ID already registered:", bundle)
+
+          code, res = call("GET", "/v1/apps?filter[bundleId]=" + bundle)
+          if code == 200 and res.get("data"):
+              print("App record found:", res["data"][0]["attributes"].get("name"))
+          else:
+              print("::error::The app is not created in App Store Connect yet. Open appstoreconnect.apple.com -> Apps -> + -> New App: "
+                    "platform iOS, name Bolajon (any free name), primary language Russian, bundle ID " + bundle +
+                    ", SKU bolajon. Then run this workflow again.")
+              sys.exit(1)
+          PY
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: bolajon/ios
+        run: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"${{ github.run_number }}\"/" project.yml
+          xcodegen generate
+
+      - name: Archive (unsigned; Apple signs it during the upload)
+        working-directory: bolajon/ios
+        run: |
+          xcodebuild -project Bolajon.xcodeproj -scheme Bolajon -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/build/Bolajon.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            archive
+          codesign -f -s - "$PWD/build/Bolajon.xcarchive/Products/Applications/Bolajon.app"
+
+      - name: Upload to App Store Connect
+        working-directory: bolajon/ios
+        run: |
+          cat > ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$PWD/build/Bolajon.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist -exportPath "$PWD/build/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+          echo "Uploaded Bolajon build ${{ github.run_number }}. It appears in App Store Connect -> TestFlight in 10-30 minutes."
+
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

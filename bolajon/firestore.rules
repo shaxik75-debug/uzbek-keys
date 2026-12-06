@@ -1,0 +1,42 @@
+rules_version = '2';
+// Bolajon: each family's data is visible only to its members.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(fid) {
+      return signedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/families/$(fid)).data.members;
+    }
+
+    // which family a user belongs to
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // invite code -> family id (readable only by exact code, never listable)
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if isMember(request.resource.data.familyId);
+      allow delete: if isMember(resource.data.familyId);
+    }
+
+    match /families/{fid} {
+      allow get: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
+      allow update: if signedIn() && (
+        // members can change family settings
+        request.auth.uid in resource.data.members ||
+        // joining with the correct invite code: may only add yourself
+        (request.resource.data.joinCode == resource.data.inviteCode &&
+         request.resource.data.members == resource.data.members.concat([request.auth.uid]) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joinCode', 'memberNames']))
+      );
+
+      // children, entries, meds, photos
+      match /{col}/{doc} {
+        allow read, write: if isMember(fid);
+      }
+    }
+  }
+}

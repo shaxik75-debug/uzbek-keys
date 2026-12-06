@@ -1,0 +1,50 @@
+name: Bolajon iOS build check
+
+# Compiles the Bolajon iPhone app (unsigned) on every change in bolajon/ so errors show up early.
+# Uploading to TestFlight is a separate, manual workflow: "Bolajon iOS TestFlight".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bolajon/**'
+      - '.github/workflows/bolajon-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: bolajon-ios-check
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Check the web app scripts
+        working-directory: bolajon/www
+        run: for f in js/*.js sw.js; do node --check "$f"; done
+
+      - name: Generate project
+        working-directory: bolajon/ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: bolajon/ios
+        shell: bash
+        run: |
+          xcodebuild -project Bolajon.xcodeproj -scheme Bolajon -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log

@@ -1,0 +1,46 @@
+# XcodeGen project for Bolajon (iOS). The app is the web app in ../www shown in a WKWebView.
+# Generated automatically by .github/workflows/bolajon-ios*.yml ("xcodegen generate" in this folder).
+name: Bolajon
+options:
+  bundleIdPrefix: uz.bolajon
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Bolajon:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: ../www
+        type: folder
+        buildPhase: resources
+    scheme: {}
+    info:
+      path: Supporting/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: ru
+        CFBundleDisplayName: Bolajon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBg
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleDarkContent
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "Чтобы сфотографировать малыша или бланк анализа."
+        NSPhotoLibraryUsageDescription: "Чтобы добавить фото малыша или бланк анализа из галереи."
+        NSCalendarsUsageDescription: "Чтобы добавить напоминания о лекарствах и приёмах врача в календарь."
+        NSCalendarsWriteOnlyAccessUsageDescription: "Чтобы добавить напоминания о лекарствах и приёмах врача в календарь."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uz.bolajon.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
