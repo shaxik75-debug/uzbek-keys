@@ -44,7 +44,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
           # Show compile errors as annotations (visible on the run page without opening the log)
-          grep -E "\.swift:[0-9]+:[0-9]+: error:" build.log | sed 's#^.*/mashina/ios/##' | sort -u | head -40 | while IFS= read -r line; do
+          (grep -E "\.swift:[0-9]+:[0-9]+: error:" build.log || true) | sed 's#^.*/mashina/ios/##' | sort -u | head -40 | while IFS= read -r line; do
             echo "::error::$line"
           done
           grep -q "BUILD SUCCEEDED" build.log
