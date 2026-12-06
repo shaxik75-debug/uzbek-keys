@@ -602,6 +602,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private var touchKeys: [UITouch: KeyView] = [:]
     private var armed: Set<UITouch> = []        // touches that type their key when released
+    private var downTimes: [UITouch: CFTimeInterval] = [:]
     private var typedOnDown: Set<UITouch> = []  // letters already typed when the finger touched the key
     private var downUpper: [UITouch: Bool] = [:]
     private var modeTouch: UITouch?
@@ -908,8 +909,13 @@ final class KeyboardViewController: UIInputViewController {
         // The system delays touches near the screen edges (q, p, the bottom row) while it waits for its own
         // gestures. Apple's keyboard has no such delay, so switch it off for our window.
         freeSystemGestures()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.freeSystemGestures() }
     }
+
+    /// Asks iOS to let the keyboard have touches at the screen edges first (a, l on the sides, the space
+    /// bar at the bottom) instead of holding them back for its own swipe gestures.
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 
     /// System gesture recognizers on the keyboard window and the views around it hold back touches
     /// (and with fast two-thumb typing a held-back touch can be lost). Apple's keyboard has no such wait.
@@ -2487,6 +2493,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func touchBegan(_ t: UITouch, _ e: UIEvent?) {
         let started = CACurrentMediaTime()
+        downTimes[t] = started
         if painting {
             if let k = key(at: t.location(in: keysView)) {
                 var c = prefs.custom
@@ -2605,6 +2612,7 @@ final class KeyboardViewController: UIInputViewController {
         defer {
             touchKeys[t] = nil
             armed.remove(t)
+            downTimes[t] = nil
             typedOnDown.remove(t)
             downUpper[t] = nil
             if modeTouch === t { modeTouch = nil }
@@ -2629,7 +2637,10 @@ final class KeyboardViewController: UIInputViewController {
         guard let k = touchKeys[t] else { return }
         if k.id == "DEL" { deleteEnded() }
         if k.id == "LANG" && langCount <= 1, let e = e { handleInputModeList(from: keysView, with: e) }
-        if !cancelled && armed.contains(t) {
+        // Near the screen edges iOS sometimes cancels a quick tap for its own swipe gestures (the space bar
+        // at the bottom): a short tap still types its key, so no space is lost.
+        let quickTap = CACurrentMediaTime() - (downTimes[t] ?? 0) < 0.35
+        if (!cancelled || quickTap) && armed.contains(t) {
             commit(k.id)
             if t === modeTouch && isCharacter(k.id) && (mode == .symbols || mode == .symbols2) {
                 mode = .letters
