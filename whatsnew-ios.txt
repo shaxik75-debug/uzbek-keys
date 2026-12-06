@@ -10,3 +10,5 @@
   Исправлено: при быстром наборе некоторые нажатия терялись (буква не печаталась).
 - «Tezlik tekşiruvi»da yangi qator: qutqarilgan bosişlar.
   В «Проверке скорости» новая строка: спасённые нажатия.
+- Ekran çetidagi tugmalar (a, l) va probel tez bosilganda ham yozadi: iPhone ularni öz imo-işoralari uçun uşlab turmaydi.
+  Клавиши у краёв экрана (a, l) и пробел срабатывают и при быстром наборе: iPhone больше не придерживает их для своих жестов.
