@@ -356,8 +356,15 @@ final class TouchView: UIView {
     var onBegan: ((UITouch, UIEvent?) -> Void)?
     var onMoved: ((UITouch, UIEvent?) -> Void)?
     var onEnded: ((UITouch, UIEvent?, Bool) -> Void)?
+    /// Counts touches the recognizer missed and the view caught instead (shown in the speed check).
+    var onRescued: (() -> Void)?
 
     private var catcher: InstantTouchRecognizer?
+    /// Touches whose start has been passed on, so each touch is handled exactly once.
+    private var begun = Set<UITouch>()
+    /// Touches already finished: iOS may still hand them to the view late (near the screen edges),
+    /// and they must not be typed a second time.
+    private var finished: [UITouch: CFTimeInterval] = [:]
 
     /// Called once by the keyboard after the handlers are set.
     func catchTouches() {
@@ -371,11 +378,44 @@ final class TouchView: UIView {
         catcher = g
     }
 
-    // The recognizer handles the touches; the view only stops them from going further.
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    func began(_ t: UITouch, _ e: UIEvent?, rescued: Bool = false) {
+        guard finished[t] == nil, begun.insert(t).inserted else { return }
+        if rescued { onRescued?() }
+        onBegan?(t, e)
+    }
+
+    func moved(_ t: UITouch, _ e: UIEvent?) {
+        if begun.contains(t) { onMoved?(t, e) }
+    }
+
+    func ended(_ t: UITouch, _ e: UIEvent?, cancelled: Bool) {
+        guard begun.remove(t) != nil else { return }
+        let now = CACurrentMediaTime()
+        finished[t] = now
+        if finished.count > 30 { finished = finished.filter { now - $0.value < 2 } }
+        onEnded?(t, e, cancelled)
+    }
+
+    func forgetAll() {
+        begun.removeAll()
+        finished.removeAll()
+    }
+
+    // Normally the recognizer has already handled these touches and the calls below do nothing.
+    // They are the safety net: a touch the recognizer did not get (for example when a finger lands in
+    // the very moment the previous one is lifted, during fast typing) is still typed, never lost.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { began(t, event, rescued: true) }
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches { moved(t, event) }
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) { ended(t, event, cancelled: false) }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches { ended(t, event, cancelled: true) }
+    }
 }
 
 /// Passes every touch on at once and never takes over, so it does not get in the way of anything.
@@ -387,28 +427,39 @@ final class InstantTouchRecognizer: UIGestureRecognizer {
         // Several fingers in one event: handle them in the order they touched (no swapped or lost letters).
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             active.insert(t)
-            owner?.onBegan?(t, event)
+            owner?.began(t, event)
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        for t in touches { owner?.onMoved?(t, event) }
+        for t in touches { owner?.moved(t, event) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             active.remove(t)
-            owner?.onEnded?(t, event, false)
+            owner?.ended(t, event, cancelled: false)
         }
-        if active.isEmpty { state = .failed }
+        finishLater()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         for t in touches {
             active.remove(t)
-            owner?.onEnded?(t, event, true)
+            owner?.ended(t, event, cancelled: true)
         }
-        if active.isEmpty { state = .failed }
+        finishLater()
+    }
+
+    /// The recognizer stops (so iOS resets it) only after the current event: a finger that lands in the
+    /// same moment the last one is lifted is still delivered to it. Before, it stopped at once and such a
+    /// touch was lost — the "missed" letters when typing fast.
+    private func finishLater() {
+        guard active.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.active.isEmpty, self.state == .possible else { return }
+            self.state = .failed
+        }
     }
 
     override func reset() {
@@ -675,6 +726,7 @@ final class KeyboardViewController: UIInputViewController {
         keysView.onBegan = { [weak self] t, e in self?.touchBegan(t, e) }
         keysView.onMoved = { [weak self] t, e in self?.touchMoved(t, e) }
         keysView.onEnded = { [weak self] t, e, c in self?.touchEnded(t, e, cancelled: c) }
+        keysView.onRescued = { [weak self] in self?.lagRescued += 1 }
         keysView.catchTouches()
         view.addSubview(keysView)
 
@@ -780,6 +832,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         saveLagInfo()
+        keysView.forgetAll()
         hostSyncTimer?.invalidate()
         hostSyncTimer = nil
         memory.save()
@@ -800,7 +853,6 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        noteEcho()
         let ft = textDocumentProxy.keyboardType ?? .default
         if ft != lastFieldType {
             // Moved to another field: number fields get the digits, text fields the letters.
@@ -823,7 +875,6 @@ final class KeyboardViewController: UIInputViewController {
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
-        noteEcho()
         if isOwnEcho {
             scheduleHostSync()
         } else {
@@ -2396,21 +2447,8 @@ final class KeyboardViewController: UIInputViewController {
     private var lagMax = 0.0
     private var lagMaxKey = ""
     private var lagWork = 0.0
-    // How long the app (Telegram, Notes…) takes to show what the keyboard sent it.
-    private var echoSent: CFTimeInterval = 0
-    private var echoN = 0
-    private var echoSum = 0.0
-    private var echoMax = 0.0
-
-    private func noteEcho() {
-        guard echoSent > 0 else { return }
-        let ms = (CACurrentMediaTime() - echoSent) * 1000
-        echoSent = 0
-        guard ms < 3000 else { return }
-        echoN += 1
-        echoSum += ms
-        echoMax = max(echoMax, ms)
-    }
+    /// Touches the gesture recognizer missed and the safety net caught (each would have been a lost letter).
+    private var lagRescued = 0
 
     /// wait = from the finger touching the glass until the keyboard gets the touch;
     /// work = how long the keyboard itself spends on the key.
@@ -2435,18 +2473,14 @@ final class KeyboardViewController: UIInputViewController {
         lagMax = 0
         lagMaxKey = ""
         lagWork = 0
-        echoSent = 0
-        echoN = 0
-        echoSum = 0
-        echoMax = 0
+        lagRescued = 0
     }
 
     private func saveLagInfo() {
         guard lagTaps > 0 else { return }
         let key = lagMaxKey.count == 1 ? lagMaxKey : lagMaxKey.lowercased()
         let info = [String(lagTaps), String(Int(lagSum / Double(lagTaps))), String(lagSlow), String(Int(lagMax)),
-                    key, String(Int(lagWork.rounded(.up))),
-                    String(echoN > 0 ? Int(echoSum / Double(echoN)) : 0), String(Int(echoMax))].joined(separator: "|")
+                    key, String(Int(lagWork.rounded(.up))), String(lagRescued)].joined(separator: "|")
         let d = KeyPrefs.store
         DispatchQueue.global(qos: .utility).async { d.set(info, forKey: "lagInfo") }
     }
@@ -2865,7 +2899,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insert(_ s: String) {
         lastOwnEdit = CACurrentMediaTime()
-        if echoSent == 0 { echoSent = lastOwnEdit }
         textDocumentProxy.insertText(s)
         if s.contains("\n") {
             beforeCache = nil
@@ -2876,7 +2909,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func deleteBack() {
         lastOwnEdit = CACurrentMediaTime()
-        if echoSent == 0 { echoSent = lastOwnEdit }
         textDocumentProxy.deleteBackward()
         guard var b = beforeCache else { return }
         if b.count <= 16 {
