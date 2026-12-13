@@ -1,4 +1,2 @@
-- Sozlamalar oynasi endi animatsiyasiz, darhol oçiladi.
-  Окно «Настройки» теперь открывается сразу, без анимации.
-- Menyu rus tilida; sozlamalarda: avtozamena, Windows bilan işga tuşiş, tez iboralar (aa, vv, rr).
-  Меню на русском; в настройках: автозамена, запуск вместе с Windows, быстрые фразы (aa, vv, rr).
+- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
+  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.

@@ -1,3 +1,5 @@
+- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
+  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.
 - Yuqoridagi panelga «Qöyiş» tugmasi qöşildi (⚙ yonida): buferdagi matnni darhol yozadi.
   В верхнюю панель добавлена кнопка «Вставить» (рядом с ⚙): вставляет текст из буфера.
 - öğ tugmasi pastdan yuqoriga, öng tomonga ötkazildi — probel kengroq böldi.
