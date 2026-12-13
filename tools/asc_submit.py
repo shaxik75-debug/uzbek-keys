@@ -9,6 +9,8 @@ Needs pyjwt and cryptography.
 """
 import json
 import os
+import re
+import unicodedata
 import sys
 import time
 import urllib.error
@@ -49,7 +51,14 @@ def notes_from_file(path="whatsnew-ios.txt"):
                 uz.append("• " + line[2:].strip())
             elif line.strip():
                 ru.append("• " + line.strip())
-    return "\n".join(uz)[:4000], "\n".join(ru)[:4000]
+    return clean("\n".join(uz)), clean("\n".join(ru))
+
+
+def clean(text):
+    """App Store refuses symbols like ⚙ in "What's new"."""
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "So")
+    text = re.sub(r"\s*\((?:рядом с)?\s*(?:yonida)?\s*\)", "", text)
+    return text[:4000]
 
 
 def main():
