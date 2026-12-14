@@ -43,7 +43,15 @@ public final class KeyPrefs {
             0xFF4D96FF, 0xFF9B5DE5, 0xFFF15BB5, 0xFFA47148
     };
 
-    private static final String DEFAULT_LANGS = "YA,RU,EN";
+    /** Keyboards offered, as on the iPhone: the three Uzbek ones and Russian (English was removed). */
+    public static final String[] AVAILABLE = {"YA", "OZ", "UZ", "RU"};
+
+    private static final String DEFAULT_LANGS = "YA,RU";
+
+    public static boolean isAvailable(String id) {
+        for (String a : AVAILABLE) if (a.equals(id)) return true;
+        return false;
+    }
 
     private final SharedPreferences p;
 
@@ -67,7 +75,7 @@ public final class KeyPrefs {
     public List<String> enabledLangs() {
         String s = "," + p.getString("langs", DEFAULT_LANGS) + ",";
         List<String> out = new ArrayList<>();
-        for (String id : LANG_IDS) {
+        for (String id : AVAILABLE) {
             if (s.contains("," + id + ",")) out.add(id);
         }
         if (out.isEmpty()) out.add("YA");

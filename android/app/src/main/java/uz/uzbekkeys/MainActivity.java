@@ -251,6 +251,7 @@ public class MainActivity extends Activity {
                 "Tick the ones you need. The flag key switches between them."), 14);
         for (int i = 0; i < KeyPrefs.LANG_IDS.length; i++) {
             final String id = KeyPrefs.LANG_IDS[i];
+            if (!KeyPrefs.isAvailable(id)) continue;
             check(l, KeyPrefs.LANG_FLAGS[i] + "  " + KeyPrefs.LANG_NAMES[i] + "   (" + KeyPrefs.LANG_DESC[i] + ")",
                     kp.isLangOn(id), (b, on) -> {
                         if (!kp.setLangOn(id, on)) {

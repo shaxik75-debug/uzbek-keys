@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.inputmethodservice.InputMethodService;
@@ -48,7 +49,7 @@ import java.util.Locale;
  */
 public class UzbekIME extends InputMethodService {
 
-    private static final String[] LAT_UZ = {"qwertyuiop", "asdfghjkl'", "zxcvbnm"};
+    private static final String[] LAT_UZ = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
     private static final String[] LAT_EN = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
     private static final String[] CYR_UZ = {"йцукенгшўзх", "фқвапролджэ", "ячсмитғбюҳ"};
     private static final String[] CYR_RU = {"йцукенгшщзх", "фывапролджэ", "ячсмитьбю"};
@@ -144,6 +145,9 @@ public class UzbekIME extends InputMethodService {
     private List<String> suggestions = new ArrayList<>();
     private int barPointer = -1;
     private int barSlot = -1;
+    private static final int BAR_GEAR = -10;
+    private static final int BAR_PASTE = -11;
+    private static final int BAR_TOGGLE = -12;
 
     // Emoji panel.
     private int emojiCat = 1;
@@ -469,7 +473,6 @@ public class UzbekIME extends InputMethodService {
             bottom.add(new Key(mode == 0 ? "SYM1" : "ABC"));
             if (langCount > 1 || offerNext()) bottom.add(new Key("LANG"));
             bottom.add(new Key("EMOJI"));
-            if (hasToggle()) bottom.add(new Key("TOGGLE"));
             bottom.add(new Key("SPACE"));
             bottom.add(new Key("RET"));
             rows.add(bottom);
@@ -606,6 +609,45 @@ public class UzbekIME extends InputMethodService {
         memory.learn(lang, w);
     }
 
+    /** ⚙ in the bar: opens the Uzbek Keys app (its settings). */
+    private void openSettings() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            requestHideSelf(0);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** «Paste» in the bar: types the text on the clipboard. */
+    private void pasteClipboard() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence text = null;
+        try {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                    && cm.getPrimaryClip().getItemCount() > 0) {
+                text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            }
+        } catch (Exception ignored) {
+        }
+        lastOriginal = null;
+        lastReplacement = null;
+        if (text == null || text.length() == 0) {
+            toggleNotice = "Bufer böş / Буфер пуст";
+            afterEdit();
+            return;
+        }
+        toggleNotice = null;
+        ic.commitText(text, 1);
+        cache = null;
+        if (shift == 1) setShift(0);
+        afterEdit();
+    }
+
     private void pickSuggestion(int slot) {
         String word = suggestionForSlot(slot);
         InputConnection ic = getCurrentInputConnection();
@@ -689,8 +731,17 @@ public class UzbekIME extends InputMethodService {
             return dp(heightIdx == 0 ? 36 : (heightIdx == 2 ? 50 : 42));
         }
 
+        /** The bar on top is always there, as on the iPhone: ⚙ and «paste» on the left, öğ on the right. */
         private float barH() {
-            return suggestOn ? dp(isLandscape() ? 30 : 38) : 0;
+            return dp(isLandscape() ? 30 : 38);
+        }
+
+        private float barLeft() {
+            return dp(84);
+        }
+
+        private float barRight() {
+            return hasToggle() ? dp(52) : 0;
         }
 
         private float emojiCapH() {
@@ -813,7 +864,7 @@ public class UzbekIME extends InputMethodService {
                 drawEmoji(c, dark);
                 return;
             }
-            if (barH() > 0) drawBar(c, dark);
+            drawBar(c, dark);
             int count = 0;
             for (List<Key> row : rows) count += row.size();
             int idx = 0;
@@ -826,25 +877,89 @@ public class UzbekIME extends InputMethodService {
         private void drawBar(Canvas c, boolean dark) {
             float bh = barH();
             int fg = dark ? Color.WHITE : Color.BLACK;
-            float cw = getWidth() / 3f;
+            int dim = (fg & 0x00FFFFFF) | 0x99000000;          // 60 %, like the iPhone icons
+            float W = getWidth();
+            // ⚙ and «paste» on the left
+            if (barSlot == BAR_GEAR || barSlot == BAR_PASTE || barSlot == BAR_TOGGLE) {
+                float x0 = barSlot == BAR_GEAR ? 0 : (barSlot == BAR_PASTE ? dp(44) : W - dp(52));
+                float x1 = barSlot == BAR_GEAR ? dp(44) : (barSlot == BAR_PASTE ? dp(84) : W);
+                keyPaint.setColor(dark ? 0x33FFFFFF : 0x22000000);
+                tmp.set(x0 + dp(3), dp(3), x1 - dp(3), bh - dp(2));
+                c.drawRoundRect(tmp, dp(8), dp(8), keyPaint);
+            }
+            drawGear(c, dp(22), bh / 2f, dp(11), dim);
+            drawClipboard(c, dp(64), bh / 2f, dim);
+            // öğ on the right (Uzbek Latin keyboards): green when the replacements are on
+            if (hasToggle()) {
+                textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+                textPaint.setTextSize(sp(19));
+                textPaint.getFontMetrics(fm);
+                textPaint.setColor(enabled ? GREEN : ((fg & 0x00FFFFFF) | 0x59000000));
+                c.drawText("öğ", W - dp(26), bh / 2f - (fm.ascent + fm.descent) / 2f, textPaint);
+            }
+            // suggestions in between
+            float left = barLeft();
+            float cw = (W - left - barRight()) / 3f;
             textPaint.setTypeface(Typeface.DEFAULT);
             textPaint.setTextSize(sp(16));
             textPaint.getFontMetrics(fm);
             for (int i = 0; i < 3; i++) {
-                if (i > 0) {
+                if (i > 0 && suggestOn) {
                     keyPaint.setColor((fg & 0x00FFFFFF) | 0x33000000);
-                    c.drawRect(i * cw - dp(0.5f), bh * 0.28f, i * cw + dp(0.5f), bh * 0.72f, keyPaint);
+                    float x = left + i * cw;
+                    c.drawRect(x - dp(0.5f), bh * 0.28f, x + dp(0.5f), bh * 0.72f, keyPaint);
                 }
                 String s = suggestionForSlot(i);
                 if (s == null) continue;
                 if (barSlot == i) {
                     keyPaint.setColor(dark ? 0x33FFFFFF : 0x22000000);
-                    tmp.set(i * cw + dp(3), dp(3), (i + 1) * cw - dp(3), bh - dp(2));
+                    tmp.set(left + i * cw + dp(3), dp(3), left + (i + 1) * cw - dp(3), bh - dp(2));
                     c.drawRoundRect(tmp, dp(8), dp(8), keyPaint);
                 }
                 textPaint.setColor(fg);
-                c.drawText(ellipsize(s, cw - dp(12)), i * cw + cw / 2f, bh / 2f - (fm.ascent + fm.descent) / 2f, textPaint);
+                c.drawText(ellipsize(s, cw - dp(12)), left + i * cw + cw / 2f, bh / 2f - (fm.ascent + fm.descent) / 2f, textPaint);
             }
+        }
+
+        /** Outline gear, like the iPhone «gearshape» icon. */
+        private void drawGear(Canvas c, float cx, float cy, float r, int color) {
+            Path p = new Path();
+            int teeth = 8;
+            float ro = r, ri = r * 0.74f;
+            for (int i = 0; i < teeth * 4; i++) {
+                double a = Math.PI * 2 * i / (teeth * 4) - Math.PI / 2;
+                int phase = i % 4;
+                float rr = (phase == 0 || phase == 1) ? ro : ri;
+                float x = cx + (float) (rr * Math.cos(a));
+                float y = cy + (float) (rr * Math.sin(a));
+                if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+            }
+            p.close();
+            strokePaint.setColor(color);
+            float old = strokePaint.getStrokeWidth();
+            strokePaint.setStrokeWidth(dp(1.6f));
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+            c.drawPath(p, strokePaint);
+            c.drawCircle(cx, cy, r * 0.32f, strokePaint);
+            strokePaint.setStrokeWidth(old);
+        }
+
+        /** Clipboard with a sheet, like the iPhone «doc.on.clipboard» icon. */
+        private void drawClipboard(Canvas c, float cx, float cy, int color) {
+            strokePaint.setColor(color);
+            float old = strokePaint.getStrokeWidth();
+            strokePaint.setStrokeWidth(dp(1.6f));
+            float w = dp(13), h = dp(17);
+            tmp.set(cx - w / 2f - dp(2), cy - h / 2f + dp(1), cx + w / 2f - dp(2), cy + h / 2f + dp(1));
+            c.drawRoundRect(tmp, dp(2.5f), dp(2.5f), strokePaint);
+            keyPaint.setColor(color);
+            tmp.set(cx - dp(5), cy - h / 2f - dp(1), cx + dp(1), cy - h / 2f + dp(3));
+            c.drawRoundRect(tmp, dp(1.5f), dp(1.5f), keyPaint);
+            tmp.set(cx + dp(1), cy - h / 2f + dp(5), cx + w / 2f + dp(3), cy + h / 2f - dp(1));
+            keyPaint.setColor(isDark() ? BG_DARK : BG_LIGHT);
+            c.drawRoundRect(tmp, dp(2), dp(2), keyPaint);
+            c.drawRoundRect(tmp, dp(2), dp(2), strokePaint);
+            strokePaint.setStrokeWidth(old);
         }
 
         private String ellipsize(String s, float maxW) {
@@ -1143,8 +1258,14 @@ public class UzbekIME extends InputMethodService {
 
         // ------------------------------------------------ touches
 
+        /** What is under x in the bar: ⚙, «paste», öğ or a suggestion (0..2). */
         private int slotAt(float x) {
-            int s = (int) (x / (getWidth() / 3f));
+            float W = getWidth();
+            if (x < dp(44)) return BAR_GEAR;
+            if (x < barLeft()) return BAR_PASTE;
+            if (hasToggle() && x > W - barRight()) return BAR_TOGGLE;
+            float cw = (W - barLeft() - barRight()) / 3f;
+            int s = (int) ((x - barLeft()) / cw);
             return Math.min(Math.max(s, 0), 2);
         }
 
@@ -1166,7 +1287,7 @@ public class UzbekIME extends InputMethodService {
                     if (y < barH() && barPointer == -1 && cursorPointer == -1 && altPointer == -1) {
                         barPointer = pid;
                         int slot = slotAt(x);
-                        barSlot = suggestionForSlot(slot) != null ? slot : -1;
+                        barSlot = (slot < 0 || suggestionForSlot(slot) != null) ? slot : -1;
                         break;
                     }
                     began(pid, x, y);
@@ -1187,9 +1308,15 @@ public class UzbekIME extends InputMethodService {
                         int slot = barSlot;
                         barPointer = -1;
                         barSlot = -1;
-                        if (slot >= 0 && e.getY(i) < barH() + dp(12) && slotAt(e.getX(i)) == slot) {
+                        if (slot != -1 && e.getY(i) < barH() + dp(12) && slotAt(e.getX(i)) == slot) {
                             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                            pickSuggestion(slot);
+                            playClick("x");
+                            if (slot == BAR_GEAR) openSettings();
+                            else if (slot == BAR_PASTE) pasteClipboard();
+                            else if (slot == BAR_TOGGLE) {
+                                commit("TOGGLE");
+                                invalidateKeys();
+                            } else pickSuggestion(slot);
                         }
                         break;
                     }

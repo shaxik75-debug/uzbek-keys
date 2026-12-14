@@ -1,2 +1,6 @@
-- Versiya raqami endi iPhone bilan bir xil: 1.6. Ilova belgisi vaqtinça yangi yilga moslangan.
-  Номер версии теперь такой же, как на iPhone: 1.6. Значок приложения временно новогодний.
+- Klaviatura endi iPhone'dagidek: tepada ⚙ (sozlamalar), «Qöyiş» tugmasi va takliflar, öng tomonda öğ.
+  Клавиатура теперь как на iPhone: сверху ⚙ (настройки), кнопка «Вставить» и подсказки, справа öğ.
+- L yonidagi ' tugmasi olib taşlandi: örta qatorda 9 ta harf, xuddi iPhone'dagidek. o, g, s, c ni bosib turing — ö, ğ, ş, ç.
+  Убрана клавиша ' рядом с L: в среднем ряду 9 букв, как на iPhone. Удерживайте o, g, s, c — ö, ğ, ş, ç.
+- Klaviaturalar iPhone bilan bir xil: Yangi lotin, Oʻzbekcha, Ўзбекча, Русский. Versiya ham bir xil — 1.6.
+  Клавиатуры те же, что на iPhone: Yangi lotin, Oʻzbekcha, Ўзбекча, Русский. Версия тоже одинаковая — 1.6.
