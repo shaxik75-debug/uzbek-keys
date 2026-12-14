@@ -1,2 +1,2 @@
-- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
-  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.
+- Sozlamalarda yangi belgi: «Caps Lock ni öçiriş» — Caps Lock tugmasi bosilganda heç narsa bölmaydi. Trey menyusida ham bor.
+  В настройках новая галочка «Отключить Caps Lock» — клавиша Caps Lock перестаёт работать. Есть и в меню в трее.

@@ -41,6 +41,11 @@ FileCreateDir, %SettingsDir%
 SettingsIni := SettingsDir "\settings.ini"
 IniRead, PhrasesOn, %SettingsIni%, main, phrases, 1
 PhrasesOn := PhrasesOn ? 1 : 0
+; Caps Lock switched off (the key does nothing). Works even when the replacements are turned off.
+IniRead, CapsOff, %SettingsIni%, main, capsoff, 0
+CapsOff := CapsOff ? 1 : 0
+if (CapsOff)
+    SetCapsLockState, AlwaysOff
 SettingsOpen := false
 
 ; ---- Tray menu (in Russian) ----
@@ -53,6 +58,7 @@ HelpItem := "Инструкция"
 WhatsNewItem := "Что нового"
 CheckItem := "Проверить обновления"
 StartupItem := "Запускать вместе с Windows"
+CapsItem := "Отключить Caps Lock"
 ExitItem := "Выход"
 TipText := TitleItem " — " AuthorItem
 Menu, Tray, NoStandard
@@ -71,6 +77,9 @@ Menu, Tray, Add, %HelpItem%, TrayHelp
 Menu, Tray, Add, %WhatsNewItem%, TrayWhatsNew
 Menu, Tray, Add, %CheckItem%, TrayCheck
 Menu, Tray, Add, %StartupItem%, TrayStartup
+Menu, Tray, Add, %CapsItem%, TrayCaps
+if (CapsOff)
+    Menu, Tray, Check, %CapsItem%
 Menu, Tray, Add
 Menu, Tray, Add, %ExitItem%, TrayExit
 if FileExist(StartupLink)
@@ -180,6 +189,26 @@ TrayStartup:
         GuiControl, S:, Cb5, % FileExist(StartupLink) ? 1 : 0
 return
 
+TrayCaps:
+    CapsOff := CapsOff ? 0 : 1
+    Gosub, ApplyCaps
+return
+
+ApplyCaps:
+    IniWrite, %CapsOff%, %SettingsIni%, main, capsoff
+    if (CapsOff) {
+        SetCapsLockState, AlwaysOff
+        Menu, Tray, Check, %CapsItem%
+    } else {
+        SetCapsLockState, Off
+        Menu, Tray, Uncheck, %CapsItem%
+    }
+    if (SettingsOpen)
+        GuiControl, S:, Cb13, %CapsOff%
+    ToolTip, % CapsOff ? "Uzbek Keys: Caps Lock отключён" : "Uzbek Keys: Caps Lock работает"
+    SetTimer, HideTip, -1500
+return
+
 TrayToggle:
     Suspend, Toggle
     Gosub, StateChanged
@@ -204,7 +233,7 @@ return
 TraySettings:
     Gui, S:Destroy
     SettingsOpen := false
-    SW := 396, SH := 480
+    SW := 396, SH := 512
     Gui, S:New, -MaximizeBox -MinimizeBox +HwndSHwnd, Uzbek Keys — Настройки
     Gui, S:Color, FFFFFF
     Gui, S:Margin, 0, 0
@@ -221,18 +250,21 @@ TraySettings:
     Gui, S:Add, Text, x54 y161 w314 h22 vRow5 gSText5, Запускать вместе с Windows
     Gui, S:Add, Checkbox, x28 y192 w18 h22 vCb6 gSOpt6
     Gui, S:Add, Text, x54 y193 w314 h22 vRow6 gSText6, Быстрые фразы: aa, vv, rr
+    Gui, S:Add, Checkbox, x28 y224 w18 h22 vCb13 gSOpt13
+    Gui, S:Add, Text, x54 y225 w314 h22 vRow13 gSText13, Отключить Caps Lock
     Gui, S:Font, s8 w600 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y238 w340 h16 vRow7, ПОМОЩЬ
+    Gui, S:Add, Text, x28 y270 w340 h16 vRow7, ПОМОЩЬ
     Gui, S:Font, s10 w400 c111111, Segoe UI
-    Gui, S:Add, Button, x28 y262 w340 h34 vRow8 gTrayHelp, Инструкция
-    Gui, S:Add, Button, x28 y302 w340 h34 vRow9 gTrayWhatsNew, Что нового
-    Gui, S:Add, Button, x28 y342 w340 h34 vRow10 gTrayCheck, Проверить обновления
+    Gui, S:Add, Button, x28 y294 w340 h34 vRow8 gTrayHelp, Инструкция
+    Gui, S:Add, Button, x28 y334 w340 h34 vRow9 gTrayWhatsNew, Что нового
+    Gui, S:Add, Button, x28 y374 w340 h34 vRow10 gTrayCheck, Проверить обновления
     Gui, S:Font, s9 w400 c8E8E93, Segoe UI
-    Gui, S:Add, Text, x28 y390 w340 h36 vRow11, Scroll Lock или Ctrl+Alt+U — быстро выключить или включить автозамену.
-    Gui, S:Add, Text, x28 y436 w340 h18 Center vRow12, by işax
+    Gui, S:Add, Text, x28 y422 w340 h36 vRow11, Scroll Lock или Ctrl+Alt+U — быстро выключить или включить автозамену.
+    Gui, S:Add, Text, x28 y468 w340 h18 Center vRow12, by işax
     GuiControl, S:, Cb4, % A_IsSuspended ? 0 : 1
     GuiControl, S:, Cb5, % FileExist(StartupLink) ? 1 : 0
     GuiControl, S:, Cb6, %PhrasesOn%
+    GuiControl, S:, Cb13, %CapsOff%
     SettingsOpen := true
     Gui, S:Show, w%SW% h%SH% Center
 return
@@ -258,6 +290,15 @@ SOpt6:
     GuiControlGet, v, S:, Cb6
     PhrasesOn := v ? 1 : 0
     IniWrite, %PhrasesOn%, %SettingsIni%, main, phrases
+return
+
+SText13:
+    GuiControlGet, v, S:, Cb13
+    GuiControl, S:, Cb13, % v ? 0 : 1
+SOpt13:
+    GuiControlGet, v, S:, Cb13
+    CapsOff := v ? 1 : 0
+    Gosub, ApplyCaps
 return
 
 SGuiClose:
