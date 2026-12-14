@@ -324,6 +324,22 @@ struct SettingsView: View {
         }
     }
 
+    /// What the keyboard was doing during its longest freeze (codes from FreezeWatch in the keyboard).
+    private func stageName(_ code: Int) -> String {
+        switch code {
+        case 1: return t("bosiş", "касание", "touch")
+        case 2: return t("matn yoziş", "ввод текста", "typing text")
+        case 3: return t("yozgandan keyin", "после ввода", "after typing")
+        case 4: return t("takliflar", "подсказки", "suggestions")
+        case 5: return t("ilova bilan tekşiriş", "сверка с приложением", "sync with app")
+        case 6: return t("tebraniş", "вибрация", "vibration")
+        case 7: return t("joylaşuv", "раскладка экрана", "layout")
+        case 8: return t("tugmalarni yaratiş", "создание клавиш", "building keys")
+        case 9: return t("ilovadan xabar", "сообщение от приложения", "message from app")
+        default: return t("iOS özi", "сам iOS", "iOS itself")
+        }
+    }
+
     @ViewBuilder private var speedSection: some View {
         if let p = m.speed {
             Section(header: Text(t("Tezlik tekşiruvi", "Проверка скорости", "Speed check")),
@@ -335,8 +351,15 @@ struct SettingsView: View {
                 valueRow(t("60 ms dan ortiq", "Задержек больше 60 мс", "Delays over 60 ms"), p[2])
                 valueRow(t("Eng katta keçikiş", "Самая большая задержка", "Longest delay"), p[3] + " ms (" + p[4] + ")")
                 valueRow(t("Klaviatura işi (eng köp)", "Работа клавиатуры (макс.)", "Keyboard work (max)"), p[5] + " ms")
-                if p.count == 7 {
+                if p.count >= 7 {
                     valueRow(t("Qutqarilgan bosişlar", "Спасённые нажатия", "Rescued taps"), p[6])
+                }
+                if p.count >= 10 {
+                    valueRow(t("Qotişlar (100 ms dan ortiq)", "Зависаний (больше 100 мс)", "Freezes (over 100 ms)"), p[7])
+                    if (Int(p[7]) ?? 0) > 0 {
+                        valueRow(t("Eng uzun qotiş", "Самое долгое зависание", "Longest freeze"),
+                                 p[8] + " ms (" + stageName(Int(p[9]) ?? 0) + ")")
+                    }
                 }
             }
         }

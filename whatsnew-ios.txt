@@ -1,16 +1,4 @@
-- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
-  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.
-- Yuqoridagi panelga «Qöyiş» tugmasi qöşildi (⚙ yonida): buferdagi matnni darhol yozadi.
-  В верхнюю панель добавлена кнопка «Вставить» (рядом с ⚙): вставляет текст из буфера.
-- öğ tugmasi pastdan yuqoriga, öng tomonga ötkazildi — probel kengroq böldi.
-  Кнопка öğ перенесена снизу наверх, вправо — пробел стал шире.
-- Sozlamalarda yangi «Tugmalar yorqinligi»: tugmalarni yorqinroq qiliş mumkin.
-  В настройках новая «Яркость клавиш»: клавиши можно сделать ярче.
-- Klaviatura 120 Hz ekranli iPhone'larda ikki baravar tez çiziladi; takliflar tez yoziş paytida klaviaturani band qilmaydi.
-  На iPhone с экраном 120 Гц клавиатура рисуется в 2 раза чаще; подсказки больше не занимают клавиатуру во время быстрого набора.
-- Tez yozganda ba'zi bosişlar yöqolib ketardi (harf yozilmasdi) — tuzatildi.
-  Исправлено: при быстром наборе некоторые нажатия терялись (буква не печаталась).
-- «Tezlik tekşiruvi»da yangi qator: qutqarilgan bosişlar.
-  В «Проверке скорости» новая строка: спасённые нажатия.
-- Ekran çetidagi tugmalar (a, l) va probel tez bosilganda ham yozadi: iPhone ularni öz imo-işoralari uçun uşlab turmaydi.
-  Клавиши у краёв экрана (a, l) и пробел срабатывают и при быстром наборе: iPhone больше не придерживает их для своих жестов.
+- Klaviatura tezroq: Android versiyasidagidek kursor oldidagi faqat oxirgi 64 belgi işlanadi, uzun matnda ham har bir tugma yengil.
+  Клавиатура быстрее: как в версии для Android, обрабатываются только последние 64 символа перед курсором, поэтому даже в длинном тексте каждая клавиша работает легко.
+- «Tezlik tekşiruvi»da yangi: qotişlar soni va eng uzun qotiş — klaviatura aynan nima bilan band bölgani körinadi.
+  В «Проверке скорости» новое: число зависаний и самое долгое зависание — видно, чем именно была занята клавиатура.

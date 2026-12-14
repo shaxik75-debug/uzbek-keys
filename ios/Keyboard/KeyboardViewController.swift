@@ -471,6 +471,88 @@ final class InstantTouchRecognizer: UIGestureRecognizer {
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
 
+// MARK: - Freeze watch (speed check)
+
+/// What the main thread is busy with right now. Written on the main thread, read by FreezeWatch.
+/// 0 = none of our code (iOS itself: drawing, layout, talking to the app).
+var mainStage: Int32 = 0
+
+/// Notices from the background when the main thread does not answer for 100 ms or more (the keyboard
+/// "hangs") and remembers what it was busy with, so the speed check shows where the freeze is.
+final class FreezeWatch {
+    private let q = DispatchQueue(label: "uz.uzbekkeys.watch", qos: .userInitiated)
+    private var timer: DispatchSourceTimer?
+    private var sentAt: CFTimeInterval = 0
+    private var waiting = false
+    private var lateStage: Int32 = -1
+    private let lock = NSLock()
+
+    // Results, used on the main thread.
+    var freezes = 0
+    var longest = 0.0
+    var longestStage: Int32 = 0
+
+    func start() {
+        guard timer == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: q)
+        t.schedule(deadline: .now() + 0.05, repeating: 0.05, leeway: .milliseconds(5))
+        t.setEventHandler { [weak self] in self?.tick() }
+        timer = t
+        t.resume()
+    }
+
+    func stop() {
+        timer?.cancel()
+        timer = nil
+        q.async { self.waiting = false }
+    }
+
+    func reset() {
+        freezes = 0
+        longest = 0
+        longestStage = 0
+    }
+
+    private func tick() {
+        let now = CACurrentMediaTime()
+        if waiting {
+            // Still no answer: note what the main thread is doing while it is stuck.
+            lock.lock()
+            if lateStage < 0 && now - sentAt > 0.1 { lateStage = mainStage }
+            lock.unlock()
+            return
+        }
+        waiting = true
+        sentAt = now
+        lock.lock()
+        lateStage = -1
+        lock.unlock()
+        let sent = now
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let d = (CACurrentMediaTime() - sent) * 1000
+            self.lock.lock()
+            let stage = self.lateStage
+            self.lock.unlock()
+            if d >= 100 {
+                self.freezes += 1
+                if d > self.longest {
+                    self.longest = d
+                    self.longestStage = stage < 0 ? mainStage : stage
+                }
+            }
+            self.q.async { self.waiting = false }
+        }
+    }
+}
+
+/// Marks the main thread as busy with `stage` until the returned value is dropped (see FreezeWatch).
+@inline(__always) func busy(_ stage: Int32) -> Int32 {
+    let old = mainStage
+    mainStage = stage
+    return old
+}
+
 // MARK: - Keyboard
 
 final class KeyboardViewController: UIInputViewController {
@@ -628,6 +710,7 @@ final class KeyboardViewController: UIInputViewController {
     private var symbolCache: [String: UIImage] = [:]
     private var fullAccess = false
     private let soundQueue = DispatchQueue(label: "uz.uzbekkeys.sound", qos: .userInteractive)
+    private let freezeWatch = FreezeWatch()
 
     private var isLandscape: Bool {
         let s = UIScreen.main.bounds.size
@@ -764,6 +847,7 @@ final class KeyboardViewController: UIInputViewController {
         beforeCache = nil
         chooseStore()
         resetLagInfo()
+        freezeWatch.start()
         loadSettings()
         lastOriginal = nil
         lastReplacement = nil
@@ -833,6 +917,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         saveLagInfo()
+        freezeWatch.stop()
         keysView.forgetAll()
         hostSyncTimer?.invalidate()
         hostSyncTimer = nil
@@ -853,6 +938,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
+        let prevStage = busy(9); defer { mainStage = prevStage }
         super.textDidChange(textInput)
         let ft = textDocumentProxy.keyboardType ?? .default
         if ft != lastFieldType {
@@ -875,6 +961,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {
+        let prevStage = busy(9); defer { mainStage = prevStage }
         super.selectionDidChange(textInput)
         if isOwnEcho {
             scheduleHostSync()
@@ -898,6 +985,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Reads the text again from the app and brings shift, the space bar and the suggestions up to date.
     private func syncWithHost() {
+        let prevStage = busy(5); defer { mainStage = prevStage }
         beforeCache = nil
         if refreshAppearance() { restyleKeys() } else { restyleDynamicKeys() }
         updateAutoShift()
@@ -1015,6 +1103,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateBar() {
+        let prevStage = busy(4); defer { mainStage = prevStage }
         gearButton.isHidden = painting
         pasteButton.isHidden = painting
         let showToggle = hasToggle && !painting
@@ -1101,6 +1190,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Suggestions are searched in the background, so the keys never wait for them.
     private func updateSuggestions() {
+        let prevStage = busy(4); defer { mainStage = prevStage }
         suggestionRound += 1
         let round = suggestionRound
         var word = ""
@@ -2046,6 +2136,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildKeys() {
+        let prevStage = busy(8); defer { mainStage = prevStage }
         hidePopup()
         for k in rows.joined() { k.removeFromSuperview() }
         var idx = 0
@@ -2068,6 +2159,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func layoutAll() {
+        let prevStage = busy(7); defer { mainStage = prevStage }
         let W = view.bounds.width
         let H = view.bounds.height
         guard W > 0, H > 0 else { return }
@@ -2412,6 +2504,7 @@ final class KeyboardViewController: UIInputViewController {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 let now = CACurrentMediaTime()
+                let prevStage = busy(6); defer { mainStage = prevStage }
                 self.haptic.impactOccurred()
                 if now - self.lastHaptic > 1.5 { self.haptic.prepare() }
                 self.lastHaptic = now
@@ -2480,18 +2573,22 @@ final class KeyboardViewController: UIInputViewController {
         lagMaxKey = ""
         lagWork = 0
         lagRescued = 0
+        freezeWatch.reset()
     }
 
     private func saveLagInfo() {
-        guard lagTaps > 0 else { return }
+        guard lagTaps > 0 || freezeWatch.freezes > 0 else { return }
         let key = lagMaxKey.count == 1 ? lagMaxKey : lagMaxKey.lowercased()
         let info = [String(lagTaps), String(Int(lagSum / Double(lagTaps))), String(lagSlow), String(Int(lagMax)),
-                    key, String(Int(lagWork.rounded(.up))), String(lagRescued)].joined(separator: "|")
+                    key, String(Int(lagWork.rounded(.up))), String(lagRescued),
+                    String(freezeWatch.freezes), String(Int(freezeWatch.longest)),
+                    String(freezeWatch.longestStage)].joined(separator: "|")
         let d = KeyPrefs.store
         DispatchQueue.global(qos: .utility).async { d.set(info, forKey: "lagInfo") }
     }
 
     private func touchBegan(_ t: UITouch, _ e: UIEvent?) {
+        let prevStage = busy(1); defer { mainStage = prevStage }
         let started = CACurrentMediaTime()
         downTimes[t] = started
         if painting {
@@ -2574,6 +2671,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func touchMoved(_ t: UITouch, _ e: UIEvent?) {
+        let prevStage = busy(1); defer { mainStage = prevStage }
         if painting { return }
         let p = t.location(in: keysView)
         if t === cursorTouch {
@@ -2607,6 +2705,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func touchEnded(_ t: UITouch, _ e: UIEvent?, cancelled: Bool) {
+        let prevStage = busy(1); defer { mainStage = prevStage }
         if painting { return }
         if holdTouch === t { cancelHold() }
         defer {
@@ -2754,12 +2853,14 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func typeCommitted(_ s: String) {
+        let prevStage = busy(2); defer { mainStage = prevStage }
         type(s)
         if mode == .letters && shift == 1 { setShift(0) }
         afterEdit()
     }
 
     private func afterEdit() {
+        let prevStage = busy(3); defer { mainStage = prevStage }
         updateAutoShift()
         restyleDynamicKeys()
         scheduleSuggestions()
@@ -2900,10 +3001,15 @@ final class KeyboardViewController: UIInputViewController {
     /// Text before the cursor. Asking the app is a round trip to another process, so it is read once
     /// and then kept up to date by our own edits; anything else (cursor moves, app changes) reads it again.
     private var beforeCache: String?
+    /// Like Android: only the last 64 characters before the cursor are kept. Everything the keyboard needs
+    /// (replacements, shortcuts, the current word, capital letters) is right before the cursor, and a short
+    /// copy keeps every key cheap even in a long text.
+    private let cacheLen = 64
 
     private func before() -> String {
         if let b = beforeCache { return b }
-        let b = textDocumentProxy.documentContextBeforeInput ?? ""
+        let full = textDocumentProxy.documentContextBeforeInput ?? ""
+        let b = full.utf16.count > cacheLen * 2 ? String(full.suffix(cacheLen)) : full
         beforeCache = b
         return b
     }
@@ -2914,7 +3020,8 @@ final class KeyboardViewController: UIInputViewController {
         if s.contains("\n") {
             beforeCache = nil
         } else if let b = beforeCache {
-            beforeCache = b + s
+            let nb = b + s
+            beforeCache = nb.utf16.count > cacheLen * 2 ? String(nb.suffix(cacheLen)) : nb
         }
     }
 
