@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'status or submit'
+        description: 'status, submit or replace (cancel the version waiting for review and send the newest build instead)'
         default: 'status'
 
 jobs:

@@ -2,6 +2,7 @@
 
   python tools/asc_submit.py status   # only shows the App Store versions and the latest builds
   python tools/asc_submit.py submit   # creates/updates the version, attaches the build, sets "what's new", submits
+  python tools/asc_submit.py replace  # same, but first cancels a version still waiting for review (newer build replaces it)
 
 Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, BUNDLE_ID (default uz.uzbekkeys.app),
      WHATS_NEW_RU / WHATS_NEW_UZ / WHATS_NEW_EN (texts for "What's new").
@@ -42,7 +43,9 @@ def call(method, path, body=None, ok=(200, 201, 204)):
     return code, data
 
 
-def notes_from_file(path="whatsnew-ios.txt"):
+def notes_from_file(path=None):
+    if path is None:
+        path = "whatsnew-appstore.txt" if os.path.exists("whatsnew-appstore.txt") else "whatsnew-ios.txt"
     """whatsnew-ios.txt: '- Uzbek line' followed by '  Russian line'."""
     uz, ru = [], []
     if os.path.exists(path):
@@ -93,8 +96,25 @@ def main():
     for s in subs["data"]:
         print("  review submission %s: %s, submitted %s" % (s["id"], s["attributes"]["state"], s["attributes"].get("submittedDate")))
 
-    if mode != "submit":
+    if mode not in ("submit", "replace"):
         return
+
+    if mode == "replace":
+        waiting = [x for x in subs["data"] if x["attributes"]["state"] in ("WAITING_FOR_REVIEW", "READY_FOR_REVIEW")]
+        for x in waiting:
+            if x["attributes"]["state"] == "WAITING_FOR_REVIEW":
+                call("PATCH", "/v1/reviewSubmissions/" + x["id"],
+                     {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}})
+                print("Cancelled waiting review submission", x["id"])
+        # wait until Apple has taken the old version out of review
+        for _ in range(40):
+            _, vers = call("GET", "/v1/apps/%s/appStoreVersions?filter[platform]=IOS&limit=10" % aid)
+            st = [(v["attributes"]["versionString"], v["attributes"].get("appStoreState")) for v in vers["data"]]
+            if not any(x[1] in IN_REVIEW for x in st):
+                print("Versions now:", st)
+                break
+            time.sleep(10)
+        _, subs = call("GET", "/v1/reviewSubmissions?filter[app]=%s&filter[platform]=IOS&limit=5" % aid)
 
     # newest processed build
     build = next((b for b in builds["data"] if b["attributes"]["processingState"] == "VALID"), None)
@@ -144,7 +164,7 @@ def main():
             print("What's new set for", lang)
 
     # one open review submission per app: reuse it if it exists
-    sub = next((s for s in subs["data"] if s["attributes"]["state"] in ("READY_FOR_REVIEW", "UNRESOLVED_ISSUES")), None)
+    sub = next((x for x in subs["data"] if x["attributes"]["state"] in ("READY_FOR_REVIEW", "UNRESOLVED_ISSUES")), None)
     if not sub:
         _, created = call("POST", "/v1/reviewSubmissions", {"data": {
             "type": "reviewSubmissions", "attributes": {"platform": "IOS"},

@@ -1,0 +1,10 @@
+- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
+  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.
+- Klaviatura tezroq işlaydi: uzun matnda ham har bir tugma yengil, tez yozganda harflar yöqolmaydi, ekran çetidagi tugmalar (a, l) va probel darhol yozadi.
+  Клавиатура работает быстрее: даже в длинном тексте каждая клавиша лёгкая, при быстром наборе буквы не теряются, клавиши у краёв экрана (a, l) и пробел срабатывают сразу.
+- Yuqoridagi panelga «Qöyiş» tugmasi qöşildi: buferdagi matnni darhol yozadi. öğ tugmasi tepaga, öng tomonga ötkazildi — probel kengroq böldi.
+  В верхней панели появилась кнопка «Вставить»: вставляет текст из буфера. Кнопка öğ перенесена наверх, вправо — пробел стал шире.
+- Sozlamalarda yangi «Tugmalar yorqinligi». 120 Hz ekranli iPhone'larda klaviatura yanada silliq.
+  В настройках новая «Яркость клавиш». На iPhone с экраном 120 Гц клавиатура ещё плавнее.
+- Ilovadagi «Sinab köring» maydoni endi keçikmaydi. «Tezlik tekşiruvi» qotişlarni ham körsatadi.
+  Поле «Проверка» в приложении больше не тормозит. «Проверка скорости» показывает и зависания.
