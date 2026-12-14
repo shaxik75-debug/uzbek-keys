@@ -1,2 +1,2 @@
-- Yangi yil muborak! Ilova belgisi vaqtinça yangi yilga moslandi: qor parçalari va qorbobo qalpoği.
-  С Новым годом! Значок приложения временно стал новогодним: снежинки и шапка Деда Мороза.
+- Versiya raqami endi iPhone bilan bir xil: 1.6. Ilova belgisi vaqtinça yangi yilga moslangan.
+  Номер версии теперь такой же, как на iPhone: 1.6. Значок приложения временно новогодний.

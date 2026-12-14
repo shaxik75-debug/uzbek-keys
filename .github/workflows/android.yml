@@ -9,6 +9,7 @@ on:
       - 'tools/make_icon.py'
       - 'whatsnew.txt'
       - 'whatsnew-android.txt'
+      - 'ios/project.yml'
   workflow_dispatch:
 
 permissions:
@@ -59,7 +60,11 @@ jobs:
         env:
           KS_FILE: ${{ runner.temp }}/release.jks
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease -Pvcode=${{ github.run_number }} -Pvname=1.0.${{ github.run_number }} --no-daemon --stacktrace
+        # Same version number as the iPhone app (MARKETING_VERSION in ios/project.yml).
+        run: |
+          V=$(grep -o 'MARKETING_VERSION: "[^"]*"' ../ios/project.yml | cut -d'"' -f2)
+          echo "VNAME=$V" >> "$GITHUB_ENV"
+          gradle assembleRelease -Pvcode=${{ github.run_number }} -Pvname=$V --no-daemon --stacktrace
 
       - name: Prepare files
         run: |
@@ -67,7 +72,7 @@ jobs:
           cp notes.txt whatsnew.txt
           echo "${{ github.run_number }}" > version.txt
           {
-            echo "Android keyboard: install UzbekKeys.apk on the phone. Build ${{ github.run_number }}."
+            echo "Android keyboard $VNAME (build ${{ github.run_number }}): install UzbekKeys.apk on the phone."
             echo
             echo "Yangiliklar / Что нового:"
             echo

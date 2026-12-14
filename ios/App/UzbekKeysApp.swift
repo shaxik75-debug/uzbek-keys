@@ -31,8 +31,24 @@ struct Step: View {
     }
 }
 
-struct ContentView: View {
+/// The test field lives in its own view: typing in it redraws only this field, not the whole page
+/// (before, every letter rebuilt all the instructions, and the text appeared late).
+struct TestField: View {
     @State private var text = ""
+
+    var body: some View {
+        TextField("Bu yerda yozing / Пишите здесь", text: $text)
+    }
+}
+
+/// What this build adds or fixes (whatsnew.txt, bundled by the build). Read once.
+private let bundledWhatsNew: String = {
+    guard let url = Bundle.main.url(forResource: "whatsnew", withExtension: "txt"),
+          let s = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+    return s.trimmingCharacters(in: .whitespacesAndNewlines)
+}()
+
+struct ContentView: View {
     @StateObject private var model = SettingsModel()
     @State private var showSettings = false
 
@@ -42,12 +58,7 @@ struct ContentView: View {
         return "\(v) (\(b))"
     }
 
-    /// What this build adds or fixes (whatsnew.txt, bundled by the build).
-    private var whatsNew: String {
-        guard let url = Bundle.main.url(forResource: "whatsnew", withExtension: "txt"),
-              let s = try? String(contentsOf: url, encoding: .utf8) else { return "" }
-        return s.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var whatsNew: String { bundledWhatsNew }
 
     var body: some View {
         NavigationView {
@@ -122,7 +133,7 @@ struct ContentView: View {
                 }
 
                 Section(header: Text("Sinab köring / Проверка")) {
-                    TextField("Bu yerda yozing / Пишите здесь", text: $text)
+                    TestField()
                 }
 
                 if !whatsNew.isEmpty {

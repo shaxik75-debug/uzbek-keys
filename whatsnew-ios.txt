@@ -1,3 +1,5 @@
+- «Sinab köring» maydoni ilovada endi keçikmaydi: avval har bir harfda butun sahifa qayta çizilardi.
+  Поле «Проверка» в приложении больше не тормозит: раньше на каждую букву перерисовывалась вся страница.
 - Klaviatura tezroq: Android versiyasidagidek kursor oldidagi faqat oxirgi 64 belgi işlanadi, uzun matnda ham har bir tugma yengil.
   Клавиатура быстрее: как в версии для Android, обрабатываются только последние 64 символа перед курсором, поэтому даже в длинном тексте каждая клавиша работает легко.
 - «Tezlik tekşiruvi»da yangi: qotişlar soni va eng uzun qotiş — klaviatura aynan nima bilan band bölgani körinadi.
