@@ -1,0 +1,56 @@
+# XcodeGen project for "Справочник" — the iPhone version of the Grand Pharm Trade phone directory.
+# Generated automatically by .github/workflows/spravochnik-ios*.yml ("xcodegen generate" in this folder).
+name: Spravochnik
+options:
+  bundleIdPrefix: uz.gpspravochnik
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Spravochnik:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    scheme: {}
+    info:
+      path: Supporting/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: ru
+        CFBundleLocalizations: [ru]
+        CFBundleDisplayName: Справочник
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBg
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: "Чтобы показывать, кто из сотрудников в сети, справочник подключается к офисной АТС в локальной сети."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Справочник (JSON)
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.json]
+          - CFBundleTypeName: Справочник (CSV)
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.comma-separated-values-text]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uz.gpspravochnik.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

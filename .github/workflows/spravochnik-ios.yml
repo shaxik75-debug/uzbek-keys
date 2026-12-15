@@ -1,0 +1,50 @@
+name: Spravochnik iOS build check
+
+# Compiles the "Справочник" iPhone app (unsigned) on every change in spravochnik/ so errors show up early.
+# Uploading to TestFlight is a separate, manual workflow: "Spravochnik iOS TestFlight".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'spravochnik/**'
+      - '.github/workflows/spravochnik-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: spravochnik-ios-check
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: spravochnik/ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: spravochnik/ios
+        shell: bash
+        run: |
+          xcodebuild -project Spravochnik.xcodeproj -scheme Spravochnik -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
+          # Show compile errors as annotations (visible on the run page without opening the log)
+          (grep -E "\.swift:[0-9]+:[0-9]+: error:" build.log || true) | sed 's#^.*/spravochnik/ios/##' | sort -u | head -40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done || true
+          grep -q "BUILD SUCCEEDED" build.log
