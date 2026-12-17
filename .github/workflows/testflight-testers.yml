@@ -47,8 +47,13 @@ jobs:
               code, builds = call("GET", "/v1/builds?filter[app]=%s&sort=-uploadedDate&limit=5" % aid)
               for b in builds.get("data", []):
                   a = b["attributes"]
-                  print("  build %s: %s, uploaded %s, expired=%s, encryption=%s" % (
-                      a.get("version"), a.get("processingState"), a.get("uploadedDate"), a.get("expired"), a.get("usesNonExemptEncryption")))
+                  c2, bd = call("GET", "/v1/builds/%s/buildBetaDetail" % b["id"])
+                  st = bd.get("data", {}).get("attributes", {}) if c2 == 200 else {}
+                  c3, pv = call("GET", "/v1/builds/%s/preReleaseVersion" % b["id"])
+                  ver = pv.get("data", {}).get("attributes", {}).get("version") if c3 == 200 else "?"
+                  print("  build %s (version %s): %s, uploaded %s, expired=%s, encryption=%s, internal=%s, external=%s" % (
+                      a.get("version"), ver, a.get("processingState"), a.get("uploadedDate"), a.get("expired"), a.get("usesNonExemptEncryption"),
+                      st.get("internalBuildState"), st.get("externalBuildState")))
               if not builds.get("data"):
                   print("  no builds yet", "" if code == 200 else (code, builds))
 
