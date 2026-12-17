@@ -15,7 +15,11 @@ enum Portal {
     static func normalized(_ s: String) -> URL? {
         var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return nil }
-        if !t.lowercased().hasPrefix("http://") && !t.lowercased().hasPrefix("https://") { t = "http://" + t }
+        if !t.lowercased().hasPrefix("http://") && !t.lowercased().hasPrefix("https://") {
+            // адрес Tailscale (*.ts.net) работает только по https без порта
+            let host = t.split(separator: "/").first.map(String.init)?.lowercased() ?? ""
+            t = (host.hasSuffix(".ts.net") ? "https://" : "http://") + t
+        }
         guard var c = URLComponents(string: t), c.host != nil else { return nil }
         if c.port == nil && c.scheme == "http" { c.port = 8800 }
         if c.path.isEmpty { c.path = "/" }
@@ -72,6 +76,12 @@ struct PortalWebView: UIViewRepresentable {
         wv.backgroundColor = UIColor(red: 0.05, green: 0.106, blue: 0.149, alpha: 1)
         wv.scrollView.backgroundColor = wv.backgroundColor
         wv.scrollView.contentInsetAdjustmentBehavior = .never
+        // экран не увеличивается: ни щипком, ни двойным касанием, ни при вводе текста
+        wv.scrollView.minimumZoomScale = 1
+        wv.scrollView.maximumZoomScale = 1
+        wv.scrollView.bouncesZoom = false
+        let noZoom = WKUserScript(source: "(function(){var m=document.querySelector('meta[name=viewport]');var c='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(m){m.setAttribute('content',c)}else{m=document.createElement('meta');m.name='viewport';m.content=c;document.head.appendChild(m)}})();", injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        cfg.userContentController.addUserScript(noZoom)
         wv.allowsBackForwardNavigationGestures = false
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
@@ -161,7 +171,11 @@ struct PortalWebView: UIViewRepresentable {
             top.present(a, animated: true)
         }
 
-        func webView(_ w: WKWebView, didFinish n: WKNavigation!) { DispatchQueue.main.async { self.parent.failed = nil } }
+        func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+            w.scrollView.pinchGestureRecognizer?.isEnabled = false
+            w.scrollView.setZoomScale(1, animated: false)
+            DispatchQueue.main.async { self.parent.failed = nil }
+        }
         func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { fail(e) }
         func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { fail(e) }
         func fail(_ e: Error) {
