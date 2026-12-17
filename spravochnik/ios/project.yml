@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "2.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Spravochnik:
@@ -35,7 +35,11 @@ targets:
         UIRequiresFullScreen: true
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
-        NSLocalNetworkUsageDescription: "Чтобы показывать, кто из сотрудников в сети, справочник подключается к офисной АТС в локальной сети."
+        NSMicrophoneUsageDescription: "Для голосовых сообщений в чатах компании."
+        NSCameraUsageDescription: "Чтобы отправлять фото и видео в чаты компании."
+        NSPhotoLibraryUsageDescription: "Чтобы прикреплять фото и видео из галереи к сообщениям."
+        NSPhotoLibraryAddUsageDescription: "Чтобы сохранять фото из чатов в галерею."
+        NSLocalNetworkUsageDescription: "Справочник, чаты и новости компании работают через сервер в офисной сети."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
           NSAllowsArbitraryLoads: true

@@ -27,6 +27,17 @@ struct SettingsView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
+                    Button {
+                        UserDefaults.standard.set(false, forKey: "useOld")
+                    } label: {
+                        Label("Открыть новый справочник Grand Pharm", systemImage: "sparkles")
+                    }
+                } footer: {
+                    Text("Чаты, новости компании, профиль и пропуск в столовую. Работает через сервер справочника в офисной сети.")
+                }
+                .listRowBackground(Theme.card)
+
+                Section {
                     LabeledContent("Контактов", value: "\(store.contacts.count)")
                     if let d = store.importedAt {
                         LabeledContent("Загружен", value: d.formatted(date: .abbreviated, time: .shortened))

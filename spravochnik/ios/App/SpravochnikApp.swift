@@ -13,15 +13,31 @@ struct SpravochnikApp: App {
                 .onOpenURL { url in store.importFile(url) }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { store.startPolling() } else { store.stopPolling() }
+            let old = UserDefaults.standard.bool(forKey: "useOld") || Portal.normalized(Portal.url) == nil
+            if phase == .active && old { store.startPolling() } else { store.stopPolling() }
         }
     }
 }
 
 struct RootView: View {
     @EnvironmentObject var store: Store
+    @AppStorage(Portal.key) private var portal = ""
+    @AppStorage("useOld") private var useOld = false
+    @State private var setup = false
 
     var body: some View {
+        if !useOld && !setup, let u = Portal.normalized(portal) {
+            PortalScreen(url: u, onSettings: { setup = true })
+                .onAppear { store.stopPolling() }
+        } else if !useOld || setup {
+            PortalSetupView(address: $portal, onOpen: { _ in useOld = false; setup = false; store.stopPolling() },
+                            onOld: { useOld = true; setup = false; store.startPolling() })
+        } else {
+            oldApp
+        }
+    }
+
+    var oldApp: some View {
         TabView {
             DirectoryView()
                 .tabItem { Label("Справочник", systemImage: "person.crop.rectangle.stack.fill") }
