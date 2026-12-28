@@ -35,12 +35,24 @@ jobs:
           for x in "/Applications/Xcode_$want.app" "/Applications/Xcode_$want.0.app"; do [ -d "$x" ] && sudo xcode-select -s "$x/Contents/Developer"; done
           xcodebuild -version
           xcodebuild -downloadComponent MetalToolchain || true
+      - name: Renew the expired placeholder profiles
+        # The repository's fake profiles for unsigned builds expired in October 2026; they are not valid for Apple either way
+        run: |
+          cd "$SRC/build-system/fake-codesigning/profiles"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem" -days 30 -subj "/CN=Placeholder" 2>/dev/null
+          for f in *.mobileprovision; do
+            security cms -D -i "$f" -o "$RUNNER_TEMP/p.plist"
+            plutil -replace ExpirationDate -date 2028-01-01T00:00:00Z "$RUNNER_TEMP/p.plist"
+            openssl smime -sign -binary -nodetach -outform der -signer "$RUNNER_TEMP/c.pem" -inkey "$RUNNER_TEMP/k.pem" -in "$RUNNER_TEMP/p.plist" -out "$f"
+            security cms -D -i "$f" | plutil -extract ExpirationDate raw -
+          done
       - uses: actions/cache/restore@v4
         with:
           path: /Users/Shared/bazel-cache
           key: mtios-${{ github.run_id }}
           restore-keys: mtios-
       - name: Build
+        timeout-minutes: 325
         run: |
           cd "$SRC"
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
