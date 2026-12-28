@@ -1,0 +1,14 @@
+name: Runner probe
+on:
+  push:
+    branches: [ci-probe]
+permissions: {}
+jobs:
+  p:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26, macos-latest, xcode-27] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers -productVersion; ls -d /Applications/Xcode*; df -h / | tail -1; sysctl -n hw.ncpu hw.memsize
