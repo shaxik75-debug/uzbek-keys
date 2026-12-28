@@ -1,0 +1,63 @@
+name: MyTelegram iOS build test
+# Builds the unmodified open source github.com/loyldg/mytelegram-iOS to see whether hosted runners can do it.
+# Nothing is signed for distribution or uploaded to Apple.
+on:
+  push:
+    branches: [mytelegram-ios-build-test]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 355
+    env:
+      SRC: /Users/Shared/telegram-ios
+      BAZEL_USER_ROOT: /private/var/tmp/_bazel_containerhost
+    steps:
+      - name: Machine
+        run: |
+          sw_vers; sysctl -n hw.ncpu hw.memsize; df -h / ; ls -d /Applications/Xcode*; xcodebuild -version
+      - name: Source
+        run: |
+          sudo mkdir -p /Users/Shared && sudo chown "$USER" /Users/Shared
+          git init -q "$SRC" && cd "$SRC"
+          git remote add origin https://github.com/loyldg/mytelegram-iOS.git
+          git fetch -q --depth 1 origin master
+          git checkout -q FETCH_HEAD && git log -1 --oneline
+          git config submodule.submodules/TgVoipWebrtc/tgcalls.url https://github.com/TelegramMessenger/tgcalls.git
+          sed -i '' 's#url=../tgcalls.git#url=https://github.com/TelegramMessenger/tgcalls.git#' .gitmodules
+          git submodule sync -q
+          git submodule update --init --recursive --depth 1 -j 8 2>&1 | tail -5
+          df -h /
+      - name: Xcode
+        run: |
+          want=$(python3 -c 'import json;print(json.load(open("/Users/Shared/telegram-ios/versions.json"))["xcode"])')
+          for x in "/Applications/Xcode_$want.app" "/Applications/Xcode_$want.0.app"; do [ -d "$x" ] && sudo xcode-select -s "$x/Contents/Developer"; done
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain || true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /Users/Shared/bazel-cache
+          key: mtios-${{ github.run_id }}
+          restore-keys: mtios-
+      - name: Build
+        run: |
+          cd "$SRC"
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          mkdir -p /Users/Shared/bazel-cache
+          (while sleep 300; do df -h / | tail -1; done) &
+          python3 -u build-system/Make/Make.py --overrideXcodeVersion \
+            --bazelUserRoot="$BAZEL_USER_ROOT" --cacheDir=/Users/Shared/bazel-cache \
+            build --configurationPath=build-system/appstore-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 --buildNumber=100001 \
+            --outputBuildArtifactsPath=/Users/Shared/out
+          ls -la /Users/Shared/out
+      - name: Cache size
+        if: always()
+        run: du -sh /Users/Shared/bazel-cache; df -h /
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: /Users/Shared/bazel-cache
+          key: mtios-${{ github.run_id }}
